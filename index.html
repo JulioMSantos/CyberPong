@@ -1098,38 +1098,85 @@
             }
 
             recordTrail() {
-                this.trail.push({ x: this.x, y: this.y, super: this.supercharged });
-                if (this.trail.length > 16) this.trail.shift();
+                this.trail.push({
+                    x: this.x,
+                    y: this.y,
+                    super: this.supercharged,
+                    owner: this.owner
+                });
+                if (this.trail.length > 22) this.trail.shift();
             }
 
             draw(ctx, isBossArena = false) {
-                const color = this.owner === 'player'
+                const getOwnerColor = (owner) => owner === 'player'
                     ? '#00f3ff'
                     : (isBossArena ? '#e60026' : '#ff6b00');
 
+                const color = getOwnerColor(this.owner);
+
                 ctx.save();
-                // Rastro Luminoso
-                for (let i = 0; i < this.trail.length; i++) {
-                    const t = this.trail[i];
-                    const ratio = (i + 1) / this.trail.length;
-                    ctx.beginPath();
-                    ctx.arc(t.x, t.y, this.radius * ratio * 0.88, 0, Math.PI * 2);
-                    ctx.fillStyle = t.super ? '#ffffff' : color;
-                    ctx.globalAlpha = ratio * (t.super ? 0.55 : 0.34);
-                    ctx.fill();
+                ctx.lineCap = 'round';
+                ctx.lineJoin = 'round';
+
+                // Rastro Contínuo Luminoso com Aura da Cor do Rebatedor
+                if (this.trail.length > 1) {
+                    const points = [...this.trail, {
+                        x: this.x,
+                        y: this.y,
+                        super: this.supercharged,
+                        owner: this.owner
+                    }];
+
+                    for (let i = 1; i < points.length; i++) {
+                        const prev = points[i - 1];
+                        const curr = points[i];
+                        const ratio = i / (points.length - 1);
+                        const segColor = getOwnerColor(curr.owner);
+
+                        // Camada externa vibrante (ciano / laranja / carmesim)
+                        ctx.beginPath();
+                        ctx.moveTo(prev.x, prev.y);
+                        ctx.lineTo(curr.x, curr.y);
+                        ctx.strokeStyle = segColor;
+                        ctx.shadowColor = segColor;
+                        ctx.shadowBlur = curr.super ? 18 : 12;
+                        ctx.globalAlpha = ratio * (curr.super ? 0.68 : 0.48);
+                        ctx.lineWidth = Math.max(2, this.radius * 1.95 * ratio);
+                        ctx.stroke();
+
+                        // Filamento interno de energia
+                        ctx.beginPath();
+                        ctx.moveTo(prev.x, prev.y);
+                        ctx.lineTo(curr.x, curr.y);
+                        ctx.strokeStyle = curr.super ? '#ffffff' : segColor;
+                        ctx.shadowBlur = 0;
+                        ctx.globalAlpha = ratio * (curr.super ? 0.85 : 0.65);
+                        ctx.lineWidth = Math.max(1.2, this.radius * (curr.super ? 0.85 : 0.65) * ratio);
+                        ctx.stroke();
+                    }
                 }
 
-                // Núcleo da Bola
+                // Corpo Principal da Bola (sempre preserva a cor vibrante do jogador/IA)
                 ctx.globalAlpha = 1;
                 ctx.beginPath();
                 ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2);
-                ctx.fillStyle = this.supercharged ? '#ffffff' : color;
-                ctx.shadowColor = this.supercharged ? '#ffffff' : color;
-                ctx.shadowBlur = this.supercharged ? 24 : 16;
+                ctx.fillStyle = color;
+                ctx.shadowColor = color;
+                ctx.shadowBlur = this.supercharged ? 30 : 20;
                 ctx.fill();
 
-                ctx.lineWidth = 2;
-                ctx.strokeStyle = '#ffffff';
+                // Núcleo branco intenso quando supercarregada pelo Push
+                if (this.supercharged) {
+                    ctx.beginPath();
+                    ctx.arc(this.x, this.y, this.radius * 0.56, 0, Math.PI * 2);
+                    ctx.fillStyle = '#ffffff';
+                    ctx.shadowColor = '#ffffff';
+                    ctx.shadowBlur = 12;
+                    ctx.fill();
+                }
+
+                ctx.lineWidth = 1.6;
+                ctx.strokeStyle = this.supercharged ? '#ffffff' : 'rgba(255, 255, 255, 0.78)';
                 ctx.stroke();
                 ctx.restore();
             }
@@ -1767,27 +1814,33 @@
                 this.DIFFICULTIES = {
                     easy: {
                         label: 'FÁCIL',
-                        speedMult: 0.78,
-                        delayMult: 1.45,
-                        errorMult: 1.65,
-                        pushMult: 0.55,
+                        speedMult: 0.80,
+                        delayMult: 1.40,
+                        errorMult: 1.55,
+                        pushMult: 0.45,
+                        predictionWeight: 0.25,
+                        aimPrecision: 0.15,
                         bossCooldownMult: 1.35
                     },
                     normal: {
                         label: 'MÉDIO',
-                        speedMult: 1.0,
-                        delayMult: 1.0,
-                        errorMult: 1.0,
-                        pushMult: 1.0,
-                        bossCooldownMult: 1.0
+                        speedMult: 1.12,
+                        delayMult: 0.80,
+                        errorMult: 0.72,
+                        pushMult: 1.10,
+                        predictionWeight: 0.78,
+                        aimPrecision: 0.60,
+                        bossCooldownMult: 0.92
                     },
                     hard: {
                         label: 'DIFÍCIL',
-                        speedMult: 1.18,
-                        delayMult: 0.68,
-                        errorMult: 0.50,
-                        pushMult: 1.30,
-                        bossCooldownMult: 0.78
+                        speedMult: 1.38,
+                        delayMult: 0.45,
+                        errorMult: 0.20,
+                        pushMult: 1.50,
+                        predictionWeight: 0.98,
+                        aimPrecision: 0.92,
+                        bossCooldownMult: 0.70
                     }
                 };
 
@@ -1824,6 +1877,7 @@
                 this.aiBrain = {
                     timer: 0,
                     targetY: CONFIG.WORLD_HEIGHT / 2,
+                    errorOffset: 0,
                     abilityTimer: 4.5,
                     lastAbility: null
                 };
@@ -1886,7 +1940,9 @@
                     maxSpeed: base.maxSpeed * diff.speedMult,
                     reactionDelay: base.reactionDelay * diff.delayMult,
                     errorMargin: base.errorMargin * diff.errorMult,
-                    pushChance: Math.min(0.95, base.pushChance * diff.pushMult)
+                    pushChance: Math.min(0.96, base.pushChance * diff.pushMult),
+                    predictionWeight: diff.predictionWeight,
+                    aimPrecision: diff.aimPrecision
                 });
 
                 if (this.state.mode === '1P') {
@@ -2242,9 +2298,28 @@
                 this.aiBrain = {
                     timer: 0,
                     targetY: CONFIG.WORLD_HEIGHT / 2,
+                    errorOffset: 0,
                     abilityTimer: 4.2 * (cfg.bossCooldownMult || 1),
                     lastAbility: null
                 };
+            }
+
+            predictBallY(ball, targetX) {
+                if (!ball || ball.vx <= 0) return CONFIG.WORLD_HEIGHT / 2;
+                const timeToReach = (targetX - ball.x) / ball.vx;
+                if (timeToReach <= 0) return ball.y;
+
+                const minY = 6 + ball.radius;
+                const maxY = CONFIG.WORLD_HEIGHT - 6 - ball.radius;
+                const span = maxY - minY;
+                if (span <= 0) return ball.y;
+
+                // Calcula ponto exato de chegada simulando rebatidas nas paredes superior e inferior
+                let rawY = (ball.y - minY) + ball.vy * timeToReach;
+                const period = span * 2;
+                rawY = ((rawY % period) + period) % period;
+                const reflected = rawY <= span ? rawY : (period - rawY);
+                return minY + reflected;
             }
 
             prepareServe(dir = 1) {
@@ -2478,67 +2553,67 @@
                     this.playerPaddle.y += this.playerPaddle.vy * dt;
                 } else {
                     this.playerPaddle.vy = 0;
-                }
-
-                // --- JOGADOR 2 (1v1 LOCAL) OU IA / BOSS (DIREITA) ---
-                const aEff = this.effects.ai;
-                const invAi = aEff.inverted > 0 ? -1 : 1;
-
-                if (this.state.mode === '2P') {
-                    const p2Speed = CONFIG.PADDLE_SPEED * (aEff.heavy > 0 ? 0.48 : 1.0);
-                    let dir2 = 0;
-                    if (this.keys['ArrowUp']) dir2 -= 1;
-                    if (this.keys['ArrowDown']) dir2 += 1;
-
-                    if (dir2 !== 0) {
-                        this.aiPaddle.vy = dir2 * invAi * p2Speed;
-                        this.aiPaddle.y += this.aiPaddle.vy * dt;
-                    } else if (this.touchControl.rightY !== null) {
-                        const target = aEff.inverted > 0 ? (CONFIG.WORLD_HEIGHT - this.touchControl.rightY) : this.touchControl.rightY;
-                        const diff = target - this.aiPaddle.y;
-                        this.aiPaddle.vy = Math.max(-p2Speed, Math.min(p2Speed, diff * 16));
-                        this.aiPaddle.y += this.aiPaddle.vy * dt;
-                    } else {
-                        this.aiPaddle.vy = 0;
-                    }
-                } else {
-                    // Inteligência Artificial / Boss
+                    // Inteligência Artificial / Boss com Previsão de Trajetória e Mira Angular
                     const prof = stageCfg.aiProfile;
                     this.aiBrain.timer -= dt;
 
                     // Escolhe a bola mais ameaçadora indo para a direita
-                    let threatBall = this.balls[0];
+                    let threatBall = null;
+                    let shortestArrival = Infinity;
                     for (const b of this.balls) {
-                        if (b.vx > 0 && (!threatBall || b.x > threatBall.x)) {
-                            threatBall = b;
+                        if (b.vx > 0) {
+                            const arrival = (this.aiPaddle.baseX - b.x) / b.vx;
+                            if (arrival < shortestArrival) {
+                                shortestArrival = arrival;
+                                threatBall = b;
+                            }
                         }
                     }
 
                     if (this.aiBrain.timer <= 0) {
                         this.aiBrain.timer = prof.reactionDelay;
-                        if (threatBall && threatBall.vx > 0) {
-                            const err = (Math.random() - 0.5) * 2 * prof.errorMargin;
-                            this.aiBrain.targetY = threatBall.y + err;
-                        } else {
-                            this.aiBrain.targetY = CONFIG.WORLD_HEIGHT / 2;
-                        }
+                        this.aiBrain.errorOffset = (Math.random() - 0.5) * 2 * prof.errorMargin;
+                    }
+
+                    if (threatBall && threatBall.vx > 0) {
+                        const interceptX = this.aiPaddle.baseX - this.aiPaddle.width * 0.5 - threatBall.radius;
+                        const predictedY = this.predictBallY(threatBall, interceptX);
+                        const predW = prof.predictionWeight ?? 0.75;
+                        const trackedY = threatBall.y * (1 - predW) + predictedY * predW;
+
+                        // Mira no lado oposto ao jogador para forçar ângulos difíceis
+                        const aimPrec = prof.aimPrecision ?? 0.5;
+                        const playerInUpperHalf = this.playerPaddle.y < CONFIG.WORLD_HEIGHT * 0.5;
+                        const aimOffset = (playerInUpperHalf ? -1 : 1) * (this.aiPaddle.height * 0.28 * aimPrec);
+
+                        this.aiBrain.targetY = trackedY + aimOffset + this.aiBrain.errorOffset;
+                    } else {
+                        // Acompanha sutilmente o centro enquanto aguarda a rebatida
+                        const refBall = this.balls[0];
+                        const centerY = CONFIG.WORLD_HEIGHT * 0.5;
+                        this.aiBrain.targetY = refBall
+                            ? centerY + (refBall.y - centerY) * 0.32
+                            : centerY;
                     }
 
                     const aiSpeed = prof.maxSpeed * (aEff.heavy > 0 ? 0.48 : 1.0);
                     const diff = this.aiBrain.targetY - this.aiPaddle.y;
-                    if (Math.abs(diff) > 6) {
+                    if (Math.abs(diff) > 3) {
                         const moveDir = Math.sign(diff) * invAi;
-                        this.aiPaddle.vy = moveDir * Math.min(aiSpeed, Math.abs(diff) * 11);
+                        this.aiPaddle.vy = moveDir * Math.min(aiSpeed, Math.abs(diff) * 16);
                         this.aiPaddle.y += this.aiPaddle.vy * dt;
                     } else {
                         this.aiPaddle.vy = 0;
                     }
 
-                    // Decisão de Push da IA / Boss
+                    // Temporização inteligente do Push da IA / Boss baseada no tempo até o impacto
                     if (stageCfg.aiCanPush && threatBall && threatBall.vx > 0) {
-                        const distToPaddle = this.aiPaddle.baseX - threatBall.x;
-                        if (distToPaddle > 35 && distToPaddle < 165 && Math.abs(threatBall.y - this.aiPaddle.y) < this.aiPaddle.height * 0.55) {
-                            if (Math.random() < prof.pushChance * dt * 8) {
+                        const distToPaddle = (this.aiPaddle.baseX - this.aiPaddle.width * 0.5) - threatBall.x;
+                        const timeToImpact = distToPaddle / Math.max(1, threatBall.vx);
+                        const aligned = Math.abs(this.aiBrain.targetY - this.aiPaddle.y) < this.aiPaddle.height * 0.58;
+
+                        if (aligned && timeToImpact > 0.05 && timeToImpact < 0.17) {
+                            if (Math.random() < prof.pushChance * dt * 16) {
                                 this.aiPaddle.triggerPush(this.audio, aEff.webbed > 0);
                             }
                         }
