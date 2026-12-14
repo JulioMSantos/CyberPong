@@ -1361,7 +1361,11 @@
                 ctx.shadowColor = glowCol;
                 ctx.shadowBlur = this.isStriking() ? 28 : 16;
                 ctx.beginPath();
-                ctx.roundRect(rx, ry, this.width, this.height, 6);
+                if (typeof ctx.roundRect === 'function') {
+                    ctx.roundRect(rx, ry, this.width, this.height, 6);
+                } else {
+                    ctx.rect(rx, ry, this.width, this.height);
+                }
                 ctx.fill();
 
                 ctx.lineWidth = this.isStriking() ? 3.2 : 2.2;
@@ -1814,33 +1818,33 @@
                 this.DIFFICULTIES = {
                     easy: {
                         label: 'FÁCIL',
-                        speedMult: 0.80,
-                        delayMult: 1.40,
-                        errorMult: 1.55,
-                        pushMult: 0.45,
-                        predictionWeight: 0.25,
-                        aimPrecision: 0.15,
-                        bossCooldownMult: 1.35
+                        speedMult: 0.68,
+                        delayMult: 1.65,
+                        errorMult: 1.75,
+                        pushMult: 0.30,
+                        predictionWeight: 0.12,
+                        aimPrecision: 0.08,
+                        bossCooldownMult: 1.45
                     },
                     normal: {
                         label: 'MÉDIO',
-                        speedMult: 1.12,
-                        delayMult: 0.80,
-                        errorMult: 0.72,
-                        pushMult: 1.10,
-                        predictionWeight: 0.78,
-                        aimPrecision: 0.60,
-                        bossCooldownMult: 0.92
+                        speedMult: 0.88,
+                        delayMult: 1.15,
+                        errorMult: 1.10,
+                        pushMult: 0.65,
+                        predictionWeight: 0.42,
+                        aimPrecision: 0.32,
+                        bossCooldownMult: 1.08
                     },
                     hard: {
                         label: 'DIFÍCIL',
-                        speedMult: 1.38,
-                        delayMult: 0.45,
-                        errorMult: 0.20,
-                        pushMult: 1.50,
-                        predictionWeight: 0.98,
-                        aimPrecision: 0.92,
-                        bossCooldownMult: 0.70
+                        speedMult: 1.22,
+                        delayMult: 0.58,
+                        errorMult: 0.35,
+                        pushMult: 1.25,
+                        predictionWeight: 0.88,
+                        aimPrecision: 0.78,
+                        bossCooldownMult: 0.78
                     }
                 };
 
@@ -2622,9 +2626,9 @@
 
                     const aiSpeed = prof.maxSpeed * (aEff.heavy > 0 ? 0.48 : 1.0);
                     const diff = this.aiBrain.targetY - this.aiPaddle.y;
-                    if (Math.abs(diff) > 3) {
+                    if (Math.abs(diff) > 6) {
                         const moveDir = Math.sign(diff) * invAi;
-                        this.aiPaddle.vy = moveDir * Math.min(aiSpeed, Math.abs(diff) * 16);
+                        this.aiPaddle.vy = moveDir * Math.min(aiSpeed, Math.abs(diff) * 11);
                         this.aiPaddle.y += this.aiPaddle.vy * dt;
                     } else {
                         this.aiPaddle.vy = 0;
@@ -2636,8 +2640,8 @@
                         const timeToImpact = distToPaddle / Math.max(1, threatBall.vx);
                         const aligned = Math.abs(this.aiBrain.targetY - this.aiPaddle.y) < this.aiPaddle.height * 0.58;
 
-                        if (aligned && timeToImpact > 0.05 && timeToImpact < 0.17) {
-                            if (Math.random() < prof.pushChance * dt * 16) {
+                        if (aligned && timeToImpact > 0.06 && timeToImpact < 0.16) {
+                            if (Math.random() < prof.pushChance * dt * 11) {
                                 this.aiPaddle.triggerPush(this.audio, aEff.webbed > 0);
                             }
                         }
@@ -3085,7 +3089,11 @@
                         ctx.strokeStyle = col;
                         ctx.lineWidth = 1.2;
                         ctx.beginPath();
-                        ctx.roundRect(bx, by, badgeW, badgeH, 6);
+                        if (typeof ctx.roundRect === 'function') {
+                            ctx.roundRect(bx, by, badgeW, badgeH, 6);
+                        } else {
+                            ctx.rect(bx, by, badgeW, badgeH);
+                        }
                         ctx.fill();
                         ctx.stroke();
 
@@ -3385,8 +3393,12 @@
                 const dt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
                 lastTime = now;
 
-                game.update(dt);
-                game.render();
+                try {
+                    game.update(dt);
+                    game.render();
+                } catch (err) {
+                    console.error('Erro no loop do CyberPong:', err);
+                }
 
                 requestAnimationFrame(gameLoop);
             }
