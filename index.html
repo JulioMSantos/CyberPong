@@ -2553,6 +2553,30 @@
                     this.playerPaddle.y += this.playerPaddle.vy * dt;
                 } else {
                     this.playerPaddle.vy = 0;
+                }
+
+                // --- JOGADOR 2 (2P LOCAL) OU IA / BOSS (DIREITA) ---
+                const aEff = this.effects.ai;
+                const invAi = aEff.inverted > 0 ? -1 : 1;
+
+                if (this.state.mode === '2P') {
+                    const p2Speed = CONFIG.PADDLE_SPEED * (aEff.heavy > 0 ? 0.48 : 1.0);
+                    let p2Dir = 0;
+                    if (this.keys['ArrowUp']) p2Dir -= 1;
+                    if (this.keys['ArrowDown']) p2Dir += 1;
+
+                    if (p2Dir !== 0) {
+                        this.aiPaddle.vy = p2Dir * invAi * p2Speed;
+                        this.aiPaddle.y += this.aiPaddle.vy * dt;
+                    } else if (this.touchControl.rightY !== null) {
+                        const target = aEff.inverted > 0 ? (CONFIG.WORLD_HEIGHT - this.touchControl.rightY) : this.touchControl.rightY;
+                        const diff = target - this.aiPaddle.y;
+                        this.aiPaddle.vy = Math.max(-p2Speed, Math.min(p2Speed, diff * 16));
+                        this.aiPaddle.y += this.aiPaddle.vy * dt;
+                    } else {
+                        this.aiPaddle.vy = 0;
+                    }
+                } else {
                     // Inteligência Artificial / Boss com Previsão de Trajetória e Mira Angular
                     const prof = stageCfg.aiProfile;
                     this.aiBrain.timer -= dt;
