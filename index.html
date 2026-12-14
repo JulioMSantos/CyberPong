@@ -7,7 +7,7 @@
     <!-- Fontes Futuristas -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&family=Orbitron:wght@600;800;900&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&family=JetBrains+Mono:wght@700;800&family=Orbitron:wght@600;800;900&display=swap" rel="stylesheet">
     <style>
         :root {
             --bg-void: #03060f;
@@ -1217,7 +1217,7 @@
                     this.pushOffset = dir * (34 * reachMult) * Math.sin(progress * Math.PI * 0.65);
 
                     this.ghosts.push({
-                        x: this.baseX + this.pushOffset,
+                        x: this.x,
                         y: this.y,
                         w: this.width,
                         h: this.height,
@@ -1227,32 +1227,31 @@
                     if (this.pushTimer <= 0) {
                         this.pushState = 'RECOVER';
                         this.pushTimer = CONFIG.PUSH_RECOVER_TIME;
+                        this.pushCooldown = CONFIG.PUSH_COOLDOWN;
                     }
                 } else if (this.pushState === 'RECOVER') {
                     this.pushTimer -= dt;
-                    this.pushOffset *= 0.78;
+                    const ratio = Math.max(0, this.pushTimer / CONFIG.PUSH_RECOVER_TIME);
+                    this.pushOffset = dir * (34 * reachMult) * ratio;
                     if (this.pushTimer <= 0) {
                         this.pushState = 'IDLE';
                         this.pushOffset = 0;
-                        this.pushCooldown = CONFIG.PUSH_COOLDOWN;
                     }
-                } else {
-                    this.pushOffset = 0;
                 }
 
                 this.x = this.baseX + this.pushOffset;
-
-                // Limita dentro da quadra
-                const halfH = this.height * 0.5;
-                this.y = Math.max(halfH + 8, Math.min(CONFIG.WORLD_HEIGHT - halfH - 8, this.y));
+                const halfH = this.height * 0.5 + 8;
+                this.y = Math.max(halfH, Math.min(CONFIG.WORLD_HEIGHT - halfH, this.y));
 
                 for (let i = this.ghosts.length - 1; i >= 0; i--) {
-                    this.ghosts[i].alpha -= 2.6 * dt;
-                    if (this.ghosts[i].alpha <= 0) this.ghosts.splice(i, 1);
+                    this.ghosts[i].alpha -= 2.4 * dt;
+                    if (this.ghosts[i].alpha <= 0) {
+                        this.ghosts.splice(i, 1);
+                    }
                 }
             }
 
-            draw(ctx, eff, isBoss = false, timeSec = 0) {
+            draw(ctx, eff, isBoss = false, timeSec = 0, canPush = true) {
                 // Efeito Raquete Oscilante (pisca quase invisível)
                 let baseAlpha = 1.0;
                 if (eff.flicker > 0) {
@@ -1329,6 +1328,41 @@
                 ctx.strokeStyle = isBoss && this.side === 'right' ? '#9e001c' : 'rgba(255,255,255,0.45)';
                 ctx.lineWidth = 2;
                 ctx.stroke();
+
+                // Pontas luminosas (End-Caps) quando o Push está carregado
+                const pushReady = canPush && eff.webbed <= 0 && this.pushState === 'IDLE' && this.pushCooldown <= 0;
+                if (pushReady) {
+                    ctx.fillStyle = '#ffffff';
+                    ctx.fillRect(rx + 2, ry + 2, this.width - 4, 4);
+                    ctx.fillRect(rx + 2, ry + this.height - 6, this.width - 4, 4);
+                }
+
+                // Medidor lateral de carga do Push (visual clássico Tron)
+                const gaugeW = 4;
+                const gaugeH = this.height * 0.72;
+                const gaugeX = this.side === 'left' ? rx - 9 : rx + this.width + 5;
+                const gaugeY = this.y - gaugeH * 0.5;
+
+                ctx.fillStyle = 'rgba(15, 23, 42, 0.75)';
+                ctx.fillRect(gaugeX, gaugeY, gaugeW, gaugeH);
+
+                if (!canPush) {
+                    ctx.strokeStyle = 'rgba(148, 163, 184, 0.3)';
+                    ctx.lineWidth = 1;
+                    ctx.strokeRect(gaugeX, gaugeY, gaugeW, gaugeH);
+                } else if (eff.webbed > 0) {
+                    ctx.fillStyle = 'rgba(244, 63, 94, 0.5)';
+                    ctx.fillRect(gaugeX, gaugeY, gaugeW, gaugeH);
+                } else {
+                    const chargeRatio = this.pushState !== 'IDLE'
+                        ? 1
+                        : Math.max(0, Math.min(1, 1 - (this.pushCooldown / CONFIG.PUSH_COOLDOWN)));
+                    const fillH = gaugeH * chargeRatio;
+                    ctx.fillStyle = chargeRatio >= 0.99 ? '#ffffff' : strokeCol;
+                    ctx.shadowColor = glowCol;
+                    ctx.shadowBlur = chargeRatio >= 0.99 ? 10 : 0;
+                    ctx.fillRect(gaugeX, gaugeY + (gaugeH - fillH), gaugeW, fillH);
+                }
 
                 // Blindagem de Núcleo do Boss (46% centrais em dourado)
                 if (isBoss && this.side === 'right' && eff.coreArmor) {
@@ -2115,6 +2149,17 @@
                 document.getElementById('menu-screen').classList.add('hidden');
                 document.getElementById('pause-screen').classList.add('hidden');
                 document.getElementById('gameover-screen').classList.add('hidden');
+            }
+
+            togglePause() {
+                if (this.state.screen === 'PLAYING' || this.state.screen === 'SERVE') {
+                    this.state.previousScreen = this.state.screen;
+                    this.state.screen = 'PAUSED';
+                    document.getElementById('pause-screen').classList.remove('hidden');
+                } else if (this.state.screen === 'PAUSED') {
+                    this.state.screen = this.state.previousScreen || 'PLAYING';
+                    document.getElementById('pause-screen').classList.add('hidden');
+                }
             }
 
             returnToMenu() {
@@ -2915,27 +2960,47 @@
             }
 
             drawActiveTimersHUD(ctx) {
-                const drawList = (eff, xStart, align, color) => {
-                    const labels = [];
-                    if (eff.freeze > 0) labels.push(`GELO ${eff.freeze.toFixed(1)}s`);
-                    if (eff.clone > 0) labels.push(`CLONE ${eff.clone.toFixed(1)}s`);
-                    if (eff.expanded > 0) labels.push(`+50% ${eff.expanded.toFixed(1)}s`);
-                    if (eff.superPush > 0) labels.push(`S.PUSH ${eff.superPush.toFixed(1)}s`);
-                    if (eff.laserShield > 0) labels.push(`ESCUDO ${eff.laserShield.toFixed(1)}s`);
-                    if (eff.magnet > 0) labels.push(`ÍMÃ ${eff.magnet.toFixed(1)}s`);
-                    if (eff.webbed > 0) labels.push(`TEIA ${eff.webbed.toFixed(1)}s`);
-                    if (eff.shrunk > 0) labels.push(`-25% ${eff.shrunk.toFixed(1)}s`);
-                    if (eff.inverted > 0) labels.push(`GLITCH ${eff.inverted.toFixed(1)}s`);
-                    if (eff.heavy > 0) labels.push(`PESADO ${eff.heavy.toFixed(1)}s`);
+                const drawList = (eff, xStart, align, defaultColor) => {
+                    const items = [];
+                    if (eff.freeze > 0) items.push({ label: 'CRIOGENIA', time: eff.freeze, max: 11, color: '#00f3ff' });
+                    if (eff.clone > 0) items.push({ label: 'CLONE', time: eff.clone, max: 13, color: '#00f3ff' });
+                    if (eff.expanded > 0) items.push({ label: 'BARRA +50%', time: eff.expanded, max: 14, color: '#00f3ff' });
+                    if (eff.superPush > 0) items.push({ label: 'SUPER PUSH', time: eff.superPush, max: 13, color: '#ffffff' });
+                    if (eff.laserShield > 0) items.push({ label: 'BARREIRA', time: eff.laserShield, max: 12, color: '#00f3ff' });
+                    if (eff.magnet > 0) items.push({ label: 'MAGNÉTICO', time: eff.magnet, max: 12, color: '#00f3ff' });
+                    if (eff.webbed > 0) items.push({ label: 'TEIA', time: eff.webbed, max: 7, color: '#f43f5e' });
+                    if (eff.shrunk > 0) items.push({ label: 'BARRA -25%', time: eff.shrunk, max: 11, color: '#f43f5e' });
+                    if (eff.inverted > 0) items.push({ label: 'GLITCH ⇅', time: eff.inverted, max: 5, color: '#f43f5e' });
+                    if (eff.heavy > 0) items.push({ label: 'PESADO', time: eff.heavy, max: 3.5, color: '#f43f5e' });
 
                     ctx.save();
-                    ctx.font = 'bold 12px Orbitron, sans-serif';
-                    ctx.textAlign = align;
-                    labels.forEach((txt, idx) => {
-                        ctx.fillStyle = txt.includes('TEIA') || txt.includes('GLITCH') || txt.includes('-25%') || txt.includes('PESADO')
-                            ? '#f43f5e'
-                            : color;
-                        ctx.fillText(txt, xStart, 30 + idx * 18);
+                    ctx.font = '700 11px Orbitron, sans-serif';
+                    items.forEach((item, idx) => {
+                        const badgeW = 136;
+                        const badgeH = 22;
+                        const bx = align === 'left' ? xStart : xStart - badgeW;
+                        const by = 22 + idx * 27;
+                        const col = item.color === '#00f3ff' ? defaultColor : item.color;
+
+                        ctx.fillStyle = 'rgba(4, 10, 24, 0.84)';
+                        ctx.strokeStyle = col;
+                        ctx.lineWidth = 1.2;
+                        ctx.beginPath();
+                        ctx.roundRect(bx, by, badgeW, badgeH, 6);
+                        ctx.fill();
+                        ctx.stroke();
+
+                        // Barra de tempo restante na base do badge
+                        const pct = Math.max(0, Math.min(1, item.time / item.max));
+                        ctx.fillStyle = col;
+                        ctx.fillRect(bx + 3, by + badgeH - 3.5, (badgeW - 6) * pct, 2);
+
+                        ctx.fillStyle = '#f8fafc';
+                        ctx.textAlign = 'left';
+                        ctx.fillText(item.label, bx + 8, by + 14);
+                        ctx.textAlign = 'right';
+                        ctx.fillStyle = col;
+                        ctx.fillText(`${item.time.toFixed(1)}s`, bx + badgeW - 7, by + 14);
                     });
                     ctx.restore();
                 };
@@ -2982,6 +3047,22 @@
                     ctx.stroke();
                 }
 
+                // Cantoneiras Luminosas Estilo Tron nos 4 Cantos da Quadra
+                const accentCol = stageCfg.isBoss ? 'rgba(230, 0, 38, 0.55)' : 'rgba(0, 243, 255, 0.45)';
+                ctx.save();
+                ctx.strokeStyle = accentCol;
+                ctx.lineWidth = 2.5;
+                const cLen = 28;
+                // Superior Esquerdo
+                ctx.beginPath(); ctx.moveTo(10, 10 + cLen); ctx.lineTo(10, 10); ctx.lineTo(10 + cLen, 10); ctx.stroke();
+                // Superior Direito
+                ctx.beginPath(); ctx.moveTo(W - 10 - cLen, 10); ctx.lineTo(W - 10, 10); ctx.lineTo(W - 10, 10 + cLen); ctx.stroke();
+                // Inferior Esquerdo
+                ctx.beginPath(); ctx.moveTo(10, H - 10 - cLen); ctx.lineTo(10, H - 10); ctx.lineTo(10 + cLen, H - 10); ctx.stroke();
+                // Inferior Direito
+                ctx.beginPath(); ctx.moveTo(W - 10 - cLen, H - 10); ctx.lineTo(W - 10, H - 10); ctx.lineTo(W - 10, H - 10 - cLen); ctx.stroke();
+                ctx.restore();
+
                 // Zona Criogênica Visual (Metade Esquerda ou Direita)
                 if (this.effects.player.freeze > 0) {
                     ctx.fillStyle = 'rgba(0, 210, 255, 0.11)';
@@ -3013,7 +3094,7 @@
                     ctx.restore();
                 }
 
-                // Linha Central Pontilhada
+                // Linha Central Pontilhada + Anel Nexus Central
                 ctx.save();
                 ctx.setLineDash([12, 12]);
                 ctx.strokeStyle = 'rgba(148, 163, 184, 0.25)';
@@ -3021,6 +3102,13 @@
                 ctx.beginPath();
                 ctx.moveTo(W * 0.5, 16);
                 ctx.lineTo(W * 0.5, H - 16);
+                ctx.stroke();
+                ctx.setLineDash([]);
+
+                ctx.beginPath();
+                ctx.arc(W * 0.5, H * 0.5, 58, 0, Math.PI * 2);
+                ctx.strokeStyle = stageCfg.isBoss ? 'rgba(230, 0, 38, 0.22)' : 'rgba(0, 243, 255, 0.18)';
+                ctx.lineWidth = 2;
                 ctx.stroke();
                 ctx.restore();
 
@@ -3037,15 +3125,26 @@
                     ctx.restore();
                 }
 
-                // Placar Gigante Translúcido no Fundo
+                // Placar Limpo no Topo da Arena (sem dígitos quadrados no meio da quadra)
                 ctx.save();
-                ctx.font = '900 130px Orbitron, sans-serif';
+                ctx.font = '800 54px "JetBrains Mono", monospace';
                 ctx.textAlign = 'center';
-                ctx.textBaseline = 'middle';
-                ctx.fillStyle = 'rgba(0, 243, 255, 0.11)';
-                ctx.fillText(String(this.state.scores.player), W * 0.28, H * 0.5);
-                ctx.fillStyle = stageCfg.isBoss ? 'rgba(230, 0, 38, 0.14)' : 'rgba(255, 107, 0, 0.11)';
-                ctx.fillText(String(this.state.scores.ai), W * 0.72, H * 0.5);
+                ctx.textBaseline = 'top';
+                ctx.fillStyle = 'rgba(0, 243, 255, 0.72)';
+                ctx.shadowColor = 'rgba(0, 243, 255, 0.45)';
+                ctx.shadowBlur = 14;
+                ctx.fillText(String(this.state.scores.player), W * 0.5 - 64, 20);
+
+                ctx.fillStyle = stageCfg.isBoss ? 'rgba(230, 0, 38, 0.85)' : 'rgba(255, 107, 0, 0.75)';
+                ctx.shadowColor = stageCfg.isBoss ? 'rgba(230, 0, 38, 0.55)' : 'rgba(255, 107, 0, 0.45)';
+                ctx.fillText(String(this.state.scores.ai), W * 0.5 + 64, 20);
+
+                if (this.state.combo >= 2) {
+                    ctx.font = '700 11px Orbitron, sans-serif';
+                    ctx.fillStyle = 'rgba(226, 232, 240, 0.65)';
+                    ctx.shadowBlur = 0;
+                    ctx.fillText(`RALLY x${this.state.combo}`, W * 0.5, 82);
+                }
                 ctx.restore();
 
                 // Barreiras Laser Defensivas
@@ -3152,8 +3251,8 @@
 
                 // Orbes, Raquetes, Bolas e Partículas
                 this.orbSystem.draw(ctx);
-                this.playerPaddle.draw(ctx, this.effects.player, false, this.state.elapsed);
-                this.aiPaddle.draw(ctx, this.effects.ai, stageCfg.isBoss, this.state.elapsed);
+                this.playerPaddle.draw(ctx, this.effects.player, false, this.state.elapsed, true);
+                this.aiPaddle.draw(ctx, this.effects.ai, stageCfg.isBoss, this.state.elapsed, stageCfg.aiCanPush);
 
                 for (const b of this.balls) {
                     b.draw(ctx, stageCfg.isBoss);
