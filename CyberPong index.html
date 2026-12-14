@@ -1,0 +1,3796 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>TRON PONG // PROTOCOLO ARENA</title>
+    <style>
+        /* ==========================================================================
+           ESTÉTICA CYBERPUNK / TRON & LAYOUT RESPONSIVO
+           ========================================================================== */
+        :root {
+            --bg-void: #040812;
+            --bg-panel: rgba(4, 8, 18, 0.93);
+            --text-main: #f0f9ff;
+            --text-muted: #94a3b8;
+            --cyan: #00f3ff;
+            --cyan-glow: rgba(0, 243, 255, 0.45);
+            --orange: #ff6b00;
+            --orange-glow: rgba(255, 107, 0, 0.45);
+            --magenta: #ff2a6d;
+            --amber: #ffcc00;
+            --boss-red: #e60026;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        body {
+            background-color: var(--bg-void);
+            background-image:
+                radial-gradient(circle at 50% 45%, rgba(0, 243, 255, 0.065) 0%, transparent 72%);
+            color: var(--text-main);
+            font-family: 'Segoe UI', system-ui, -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+            padding: 10px;
+        }
+
+        /* Barra Superior */
+        .top-bar {
+            width: 100%;
+            max-width: 1020px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+            padding: 0 4px;
+            gap: 8px;
+        }
+
+        .brand {
+            font-weight: 900;
+            letter-spacing: 0.16em;
+            font-size: 1.02rem;
+            color: var(--text-main);
+            text-shadow: 0 0 12px var(--cyan-glow);
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .brand-tag {
+            font-size: 0.68rem;
+            font-weight: 800;
+            letter-spacing: 0.12em;
+            padding: 3px 9px;
+            border-radius: 999px;
+            background: rgba(0, 243, 255, 0.12);
+            color: var(--cyan);
+            border: 1px solid rgba(0, 243, 255, 0.4);
+            box-shadow: 0 0 10px rgba(0, 243, 255, 0.2);
+        }
+
+        .top-actions {
+            display: flex;
+            gap: 8px;
+        }
+
+        .cyber-btn {
+            background: rgba(10, 18, 36, 0.85);
+            color: var(--text-main);
+            border: 1px solid rgba(0, 243, 255, 0.28);
+            border-radius: 8px;
+            padding: 6px 12px;
+            font-size: 0.78rem;
+            font-weight: 700;
+            letter-spacing: 0.05em;
+            cursor: pointer;
+            transition: all 0.15s ease;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .cyber-btn:hover {
+            background: rgba(0, 243, 255, 0.14);
+            border-color: var(--cyan);
+            box-shadow: 0 0 14px rgba(0, 243, 255, 0.25);
+        }
+
+        .cyber-btn:active {
+            transform: scale(0.96);
+        }
+
+        /* Arena Principal */
+        .arena-wrapper {
+            position: relative;
+            width: 100%;
+            max-width: 1020px;
+            aspect-ratio: 16 / 10;
+            max-height: calc(100vh - 86px);
+            border-radius: 14px;
+            overflow: hidden;
+            border: 1.5px solid rgba(0, 243, 255, 0.36);
+            box-shadow:
+                0 0 42px rgba(0, 243, 255, 0.13),
+                inset 0 0 28px rgba(0, 243, 255, 0.06);
+            background: var(--bg-void);
+            touch-action: none;
+        }
+
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+
+        /* Controles Touch para Mobile */
+        .touch-push-zone {
+            position: absolute;
+            bottom: 16px;
+            z-index: 6;
+            pointer-events: auto;
+            display: none;
+        }
+
+        .touch-push-zone.left { left: 18px; }
+        .touch-push-zone.right { right: 18px; }
+
+        @media (pointer: coarse) {
+            .touch-push-zone.active-mode {
+                display: block;
+            }
+        }
+
+        .push-touch-btn {
+            width: 76px;
+            height: 76px;
+            border-radius: 50%;
+            font-weight: 900;
+            font-size: 0.76rem;
+            letter-spacing: 0.1em;
+            border: 2px solid var(--cyan);
+            background: rgba(0, 243, 255, 0.15);
+            color: var(--cyan);
+            box-shadow: 0 0 18px rgba(0, 243, 255, 0.35);
+            backdrop-filter: blur(4px);
+            cursor: pointer;
+            transition: transform 0.1s ease;
+        }
+
+        .push-touch-btn.p2 {
+            border-color: var(--orange);
+            background: rgba(255, 107, 0, 0.15);
+            color: var(--orange);
+            box-shadow: 0 0 18px rgba(255, 107, 0, 0.35);
+        }
+
+        .push-touch-btn:active {
+            transform: scale(0.9);
+        }
+
+        /* ==========================================================================
+           OVERLAYS DE INTERFACE
+           ========================================================================== */
+        .overlay {
+            position: absolute;
+            inset: 0;
+            background: var(--bg-panel);
+            backdrop-filter: blur(11px);
+            -webkit-backdrop-filter: blur(11px);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 16px;
+            text-align: center;
+            transition: opacity 0.22s ease, visibility 0.22s ease;
+            z-index: 10;
+            overflow-y: auto;
+        }
+
+        .overlay.hidden {
+            opacity: 0;
+            visibility: hidden;
+            pointer-events: none;
+        }
+
+        .protocol-badge {
+            font-size: 0.7rem;
+            font-weight: 800;
+            letter-spacing: 0.18em;
+            padding: 4px 14px;
+            border-radius: 999px;
+            margin-bottom: 6px;
+            border: 1px solid rgba(0, 243, 255, 0.45);
+            color: var(--cyan);
+            background: rgba(0, 243, 255, 0.1);
+        }
+
+        .tron-title {
+            font-size: clamp(1.7rem, 4.1vw, 2.8rem);
+            font-weight: 900;
+            letter-spacing: 0.13em;
+            margin-bottom: 4px;
+            background: linear-gradient(90deg, var(--cyan) 0%, #ffffff 50%, var(--orange) 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            filter: drop-shadow(0 0 14px rgba(0, 243, 255, 0.35));
+        }
+
+        .tron-subtitle {
+            color: var(--text-muted);
+            font-size: clamp(0.8rem, 1.6vw, 0.93rem);
+            margin-bottom: 14px;
+            max-width: 580px;
+            line-height: 1.42;
+        }
+
+        .tron-subtitle strong {
+            color: var(--cyan);
+        }
+
+        /* Botões Principais */
+        .btn-stack {
+            display: flex;
+            flex-direction: column;
+            gap: 9px;
+            width: 100%;
+            max-width: 440px;
+        }
+
+        .btn-neon-primary {
+            background: linear-gradient(135deg, rgba(0, 243, 255, 0.24), rgba(0, 168, 255, 0.38));
+            color: #ffffff;
+            border: 1.5px solid var(--cyan);
+            border-radius: 11px;
+            padding: 12px 18px;
+            font-size: 0.94rem;
+            font-weight: 900;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+            cursor: pointer;
+            box-shadow: 0 0 22px rgba(0, 243, 255, 0.28);
+            transition: all 0.16s ease;
+        }
+
+        .btn-neon-primary:hover {
+            background: linear-gradient(135deg, rgba(0, 243, 255, 0.38), rgba(0, 168, 255, 0.52));
+            box-shadow: 0 0 30px rgba(0, 243, 255, 0.48);
+            transform: translateY(-2px);
+        }
+
+        /* Seleção Rápida de Fase */
+        .stage-jump-box {
+            width: 100%;
+            padding: 10px 12px;
+            border-radius: 11px;
+            background: rgba(4, 8, 18, 0.88);
+            border: 1px solid rgba(0, 243, 255, 0.22);
+        }
+
+        .jump-label {
+            display: block;
+            font-size: 0.66rem;
+            font-weight: 800;
+            letter-spacing: 0.15em;
+            color: #64748b;
+            text-transform: uppercase;
+            margin-bottom: 8px;
+        }
+
+        .stage-pills {
+            display: grid;
+            grid-template-columns: repeat(5, 1fr);
+            gap: 6px;
+        }
+
+        .stage-pill-btn {
+            background: rgba(15, 23, 42, 0.92);
+            border: 1px solid rgba(0, 243, 255, 0.32);
+            color: var(--cyan);
+            border-radius: 8px;
+            padding: 8px 4px;
+            font-size: 0.72rem;
+            font-weight: 800;
+            letter-spacing: 0.04em;
+            cursor: pointer;
+            transition: all 0.15s ease;
+        }
+
+        .stage-pill-btn.chaos {
+            border-color: rgba(255, 204, 0, 0.45);
+            color: var(--amber);
+        }
+
+        .stage-pill-btn.boss {
+            border-color: rgba(230, 0, 38, 0.65);
+            color: #ff4d6d;
+        }
+
+        .stage-pill-btn:hover {
+            background: rgba(0, 243, 255, 0.22);
+            color: #ffffff;
+            box-shadow: 0 0 14px rgba(0, 243, 255, 0.32);
+            transform: translateY(-1px);
+        }
+
+        .stage-pill-btn.chaos:hover {
+            background: rgba(255, 204, 0, 0.2);
+            border-color: var(--amber);
+            box-shadow: 0 0 14px rgba(255, 204, 0, 0.32);
+        }
+
+        .stage-pill-btn.boss:hover {
+            background: rgba(230, 0, 38, 0.28);
+            border-color: var(--boss-red);
+            box-shadow: 0 0 16px rgba(230, 0, 38, 0.55);
+        }
+
+        .free-mode-row {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+        }
+
+        .btn-neon-secondary {
+            background: rgba(15, 23, 42, 0.8);
+            color: #e2e8f0;
+            border: 1px solid rgba(255, 107, 0, 0.48);
+            border-radius: 10px;
+            padding: 10px 12px;
+            font-size: 0.8rem;
+            font-weight: 800;
+            letter-spacing: 0.05em;
+            text-transform: uppercase;
+            cursor: pointer;
+            transition: all 0.16s ease;
+        }
+
+        .btn-neon-secondary:hover {
+            background: rgba(255, 107, 0, 0.18);
+            border-color: var(--orange);
+            box-shadow: 0 0 20px rgba(255, 107, 0, 0.28);
+            transform: translateY(-1px);
+        }
+
+        /* Guia de Controles */
+        .controls-card {
+            margin-top: 12px;
+            padding: 9px 14px;
+            border-radius: 10px;
+            background: rgba(4, 7, 17, 0.85);
+            border: 1px solid rgba(148, 163, 184, 0.16);
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 8px 16px;
+            font-size: 0.74rem;
+            color: #94a3b8;
+        }
+
+        .key-cap {
+            display: inline-block;
+            padding: 2px 6px;
+            border-radius: 5px;
+            background: rgba(0, 243, 255, 0.12);
+            border: 1px solid rgba(0, 243, 255, 0.4);
+            color: var(--cyan);
+            font-family: monospace;
+            font-weight: 700;
+            font-size: 0.72rem;
+        }
+
+        .key-cap.orange {
+            background: rgba(255, 107, 0, 0.12);
+            border-color: rgba(255, 107, 0, 0.4);
+            color: var(--orange);
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Barra Superior -->
+    <header class="top-bar">
+        <div class="brand">
+            TRON PONG <span class="brand-tag">PROTOCOLO ARENA</span>
+        </div>
+        <div class="top-actions">
+            <button id="btn-mute" class="cyber-btn" title="Alternar Áudio (M)">
+                <span id="mute-icon">🔊</span>
+                <span id="mute-label">SOM</span>
+            </button>
+            <button id="btn-pause" class="cyber-btn" title="Pausar/Continuar (P)">
+                ⏸ PAUSA
+            </button>
+            <button id="btn-menu-top" class="cyber-btn" title="Menu Principal">
+                ☰ MENU
+            </button>
+        </div>
+    </header>
+
+    <!-- Arena Principal -->
+    <main class="arena-wrapper" id="arena-wrapper">
+        <canvas id="game-canvas"></canvas>
+
+        <!-- Botões Touch de Push -->
+        <div class="touch-push-zone left" id="touch-zone-p1">
+            <button class="push-touch-btn" id="btn-touch-push-p1">PUSH</button>
+        </div>
+        <div class="touch-push-zone right" id="touch-zone-p2">
+            <button class="push-touch-btn p2" id="btn-touch-push-p2">PUSH</button>
+        </div>
+
+        <!-- Overlay: Tela Inicial -->
+        <section id="overlay-menu" class="overlay">
+            <div class="protocol-badge">CAMPANHA // FASES 1 A 5 (BOSS) + MODO LIVRE</div>
+            <h1 class="tron-title">TRON PONG</h1>
+            <p class="tron-subtitle">
+                Use <strong>PUSH</strong> no impacto para acelerar a bola. Enfrente o caos na <strong>Fase 4</strong> (todos os poderes para P1 e IA) e derrote o <strong>Núcleo Overlord</strong> na <strong>Fase 5</strong>!
+            </p>
+
+            <div class="btn-stack">
+                <button id="btn-start-campaign" class="btn-neon-primary">INICIAR CAMPANHA (FASE 1)</button>
+
+                <div class="stage-jump-box">
+                    <span class="jump-label">Acesso Direto às Fases (Campanha 1P)</span>
+                    <div class="stage-pills">
+                        <button class="stage-pill-btn" data-stage="1">FASE 1</button>
+                        <button class="stage-pill-btn" data-stage="2">FASE 2</button>
+                        <button class="stage-pill-btn" data-stage="3">FASE 3</button>
+                        <button class="stage-pill-btn chaos" data-stage="4">FASE 4</button>
+                        <button class="stage-pill-btn boss" data-stage="5">BOSS</button>
+                    </div>
+                </div>
+
+                <div class="free-mode-row">
+                    <button id="btn-free-ai" class="btn-neon-secondary">MODO LIVRE (IA)</button>
+                    <button id="btn-free-2p" class="btn-neon-secondary">MODO LIVRE (1v1)</button>
+                </div>
+            </div>
+
+            <div class="controls-card">
+                <div>
+                    <strong style="color: var(--cyan);">P1:</strong>
+                    <span class="key-cap">MOUSE</span> ou <span class="key-cap">W/S</span> Mover ·
+                    <span class="key-cap">CLIQUE</span> / <span class="key-cap">ESPAÇO</span> Push
+                </div>
+                <div>
+                    <strong style="color: var(--orange);">P2:</strong>
+                    <span class="key-cap orange">↑/↓</span> Mover ·
+                    <span class="key-cap orange">ENTER</span> Push
+                </div>
+            </div>
+        </section>
+
+        <!-- Overlay: Pausa -->
+        <section id="overlay-pause" class="overlay hidden">
+            <h2 class="tron-title">SISTEMA PAUSADO</h2>
+            <p class="tron-subtitle">Pressione <strong>P</strong> ou <strong>ESC</strong> para continuar.</p>
+            <div class="btn-stack">
+                <button id="btn-resume" class="btn-neon-primary">CONTINUAR</button>
+                <button id="btn-restart-pause" class="btn-neon-secondary">REINICIAR PARTIDA</button>
+                <button id="btn-menu-pause" class="btn-neon-secondary">MENU PRINCIPAL</button>
+            </div>
+        </section>
+
+        <!-- Overlay: Fim de Fase / Vitória / Derrota -->
+        <section id="overlay-gameover" class="overlay hidden">
+            <div id="gameover-badge" class="protocol-badge">FASE CONCLUÍDA</div>
+            <h2 id="gameover-title" class="tron-title">FASE SUPERADA!</h2>
+            <p id="gameover-score" class="tron-subtitle">Placar: 5 x 2</p>
+            <div class="btn-stack">
+                <button id="btn-next-action" class="btn-neon-primary">PRÓXIMA FASE (ENTER)</button>
+                <button id="btn-menu-gameover" class="btn-neon-secondary">VOLTAR AO MENU</button>
+            </div>
+        </section>
+    </main>
+
+    <script>
+        /**
+         * ============================================================================
+         * TRON PONG // PROTOCOLO ARENA (COMPLETO - FASES 1 A 5: BOSS + MODO LIVRE)
+         * ============================================================================
+         */
+        (() => {
+            'use strict';
+
+            /* ------------------------------------------------------------------------
+               CONFIGURAÇÕES & CONSTANTES DA ARENA (Coordenadas lógicas 1600x1000)
+               ------------------------------------------------------------------------ */
+            const CONFIG = {
+                WORLD_WIDTH: 1600,
+                WORLD_HEIGHT: 1000,
+                WIN_SCORE: 5,
+                SUB_STEPS: 4,
+                SERVE_DELAY: 0.95,
+
+                PADDLE: {
+                    BASE_WIDTH: 20,
+                    BASE_HEIGHT: 140,
+                    SPEED: 880,
+                    REST_X_MARGIN: 48,
+                    WINDUP_OFFSET: -18,
+                    STRIKE_OFFSET: 34,
+                    WINDUP_DURATION: 0.09,
+                    STRIKE_DURATION: 0.13,
+                    RECOVER_DURATION: 0.16,
+                    COOLDOWN: 0.65
+                },
+
+                BALL: {
+                    BASE_RADIUS: 12,
+                    BASE_SPEED: 660,
+                    NORMAL_GAIN: 1.045,
+                    MAX_NORMAL_SPEED: 1120,
+                    PUSH_MULTIPLIER: 1.55,
+                    SUPER_PUSH_BONUS: 1.24,
+                    MAX_PUSH_SPEED: 1580,
+                    MAX_SUPER_PUSH_SPEED: 1850,
+                    MAX_ANGLE: Math.PI / 3.2
+                },
+
+                COLORS: {
+                    bg: '#04070d',
+                    grid: 'rgba(0, 243, 255, 0.05)',
+                    gridMajor: 'rgba(0, 243, 255, 0.11)',
+                    centerLine: 'rgba(0, 243, 255, 0.24)',
+                    p1: '#00f3ff',          // Ciano Elétrico
+                    p2: '#ff7b00',          // Laranja Solar
+                    boss: '#e60026',        // Borda Vermelho Escuro Neon (Boss)
+                    bossFill: '#590010',    // Preenchimento Carmesim Profundo (Boss)
+                    bossCircuit: '#9e001c', // Circuito Interno Vermelho Escuro (Boss)
+                    bossGlow: '#b3001e',    // Brilho Externo Vermelho Sangue Neon (Boss)
+                    orbBlue: '#00f3ff',     // Power-ups Azuis
+                    orbRed: '#ff2a6d',      // Power-downs Vermelho/Magenta
+                    orbGold: '#ffcc00',     // Fenômenos Neutros Dourado/Âmbar
+                    bossPurple: '#c084fc',  // Portais / Astral Boss
+                    ballNormal: '#ffffff'
+                }
+            };
+
+            /* ========================================================================
+               1. AudioFX: Sintetizador Web Audio API (Zero arquivos externos)
+               ======================================================================== */
+            class AudioFX {
+                constructor() {
+                    this.ctx = null;
+                    this.muted = false;
+                }
+
+                init() {
+                    try {
+                        if (!this.ctx) {
+                            const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+                            if (AudioContextClass) {
+                                this.ctx = new AudioContextClass();
+                            }
+                        }
+                        if (this.ctx && this.ctx.state === 'suspended') {
+                            this.ctx.resume();
+                        }
+                    } catch (err) {
+                        console.warn('Web Audio API indisponível:', err);
+                    }
+                }
+
+                toggleMute() {
+                    this.muted = !this.muted;
+                    return this.muted;
+                }
+
+                playTone(freq, type = 'sine', duration = 0.08, volume = 0.14, slideToFreq = null, delay = 0) {
+                    if (this.muted || !this.ctx) return;
+                    try {
+                        const now = this.ctx.currentTime + delay;
+                        const osc = this.ctx.createOscillator();
+                        const gain = this.ctx.createGain();
+
+                        osc.type = type;
+                        osc.frequency.setValueAtTime(freq, now);
+                        if (slideToFreq) {
+                            osc.frequency.exponentialRampToValueAtTime(Math.max(20, slideToFreq), now + duration);
+                        }
+
+                        gain.gain.setValueAtTime(0.001, now);
+                        gain.gain.linearRampToValueAtTime(volume, now + 0.008);
+                        gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+
+                        osc.connect(gain);
+                        gain.connect(this.ctx.destination);
+
+                        osc.start(now);
+                        osc.stop(now + duration + 0.01);
+                    } catch (e) {
+                        // Ignora falhas de áudio caso o navegador bloqueie autoplay
+                    }
+                }
+
+                wallBounce() {
+                    this.playTone(290, 'triangle', 0.06, 0.11, 210);
+                }
+
+                paddleHit(rally) {
+                    const pitchBoost = Math.min(280, rally * 16);
+                    this.playTone(430 + pitchBoost, 'square', 0.075, 0.12, 540 + pitchBoost);
+                }
+
+                pushWindup() {
+                    this.playTone(170, 'sawtooth', 0.09, 0.12, 340);
+                }
+
+                pushImpact(isSuper = false) {
+                    if (isSuper) {
+                        this.playTone(100, 'sawtooth', 0.28, 0.25, 36);
+                        this.playTone(1040, 'square', 0.18, 0.19, 280);
+                        this.playTone(1480, 'sine', 0.20, 0.15, 420);
+                    } else {
+                        this.playTone(125, 'sawtooth', 0.22, 0.22, 44);
+                        this.playTone(880, 'square', 0.14, 0.16, 260);
+                    }
+                }
+
+                powerUpCollect() {
+                    this.playTone(523.25, 'sine', 0.11, 0.15, 783.99);
+                    this.playTone(783.99, 'triangle', 0.16, 0.14, 1046.50, 0.06);
+                }
+
+                powerDownTrigger() {
+                    this.playTone(320, 'sawtooth', 0.16, 0.18, 140);
+                    this.playTone(210, 'square', 0.20, 0.15, 95, 0.07);
+                }
+
+                neutralPhenomenon() {
+                    this.playTone(440, 'triangle', 0.14, 0.16, 659.25);
+                    this.playTone(554.37, 'sine', 0.18, 0.14, 880, 0.05);
+                }
+
+                barrierBounce() {
+                    this.playTone(370, 'square', 0.08, 0.13, 290);
+                }
+
+                laserShatter() {
+                    this.playTone(920, 'sawtooth', 0.25, 0.22, 160);
+                    this.playTone(1320, 'square', 0.18, 0.16, 440);
+                }
+
+                scorePoint(playerScored) {
+                    if (playerScored) {
+                        this.playTone(523.25, 'triangle', 0.14, 0.16, null, 0);
+                        this.playTone(659.25, 'triangle', 0.14, 0.16, null, 0.09);
+                        this.playTone(783.99, 'triangle', 0.24, 0.18, null, 0.18);
+                    } else {
+                        this.playTone(330, 'sawtooth', 0.18, 0.15, 220, 0);
+                        this.playTone(220, 'sawtooth', 0.26, 0.16, 130, 0.14);
+                    }
+                }
+
+                stageClear() {
+                    [523.25, 659.25, 783.99, 1046.50, 1318.51].forEach((f, idx) => {
+                        this.playTone(f, 'triangle', 0.20, 0.15, null, idx * 0.09);
+                    });
+                }
+
+                bossAbility(type) {
+                    if (type === 'portals') {
+                        this.playTone(220, 'sine', 0.35, 0.18, 660);
+                        this.playTone(330, 'triangle', 0.35, 0.14, 880, 0.06);
+                    } else if (type === 'astral') {
+                        this.playTone(540, 'sawtooth', 0.28, 0.15, 240);
+                    } else if (type === 'firewall') {
+                        this.playTone(160, 'square', 0.22, 0.16, 320);
+                        this.playTone(240, 'square', 0.22, 0.14, 420, 0.07);
+                    } else if (type === 'empCharge') {
+                        this.playTone(280, 'sawtooth', 0.45, 0.12, 920);
+                    } else if (type === 'empFire') {
+                        this.playTone(120, 'sawtooth', 0.32, 0.24, 42);
+                        this.playTone(1100, 'square', 0.18, 0.16, 220);
+                    } else if (type === 'coreArmor') {
+                        [196, 261.63, 392, 523.25].forEach((f, idx) => {
+                            this.playTone(f, 'sawtooth', 0.24, 0.16, f * 1.1, idx * 0.06);
+                        });
+                    }
+                }
+            }
+
+            /* ========================================================================
+               2. ParticleSystem: Faíscas, Ondas de Choque, Flocos de Neve e Textos
+               ======================================================================== */
+            class ParticleSystem {
+                constructor() {
+                    this.particles = [];
+                    this.shockwaves = [];
+                    this.floatingTexts = [];
+                    this.snowflakesLeft = [];
+                    this.snowflakesRight = [];
+
+                    for (let i = 0; i < 34; i++) {
+                        this.snowflakesLeft.push(this.createFlake(10, CONFIG.WORLD_WIDTH / 2 - 12));
+                        this.snowflakesRight.push(this.createFlake(CONFIG.WORLD_WIDTH / 2 + 12, CONFIG.WORLD_WIDTH - 10));
+                    }
+                }
+
+                createFlake(minX, maxX) {
+                    return {
+                        x: minX + Math.random() * (maxX - minX),
+                        y: Math.random() * CONFIG.WORLD_HEIGHT,
+                        vy: 38 + Math.random() * 55,
+                        vx: (Math.random() - 0.5) * 26,
+                        size: 4 + Math.random() * 6,
+                        rot: Math.random() * Math.PI * 2,
+                        vRot: (Math.random() - 0.5) * 2,
+                        minX,
+                        maxX
+                    };
+                }
+
+                clear() {
+                    this.particles = [];
+                    this.shockwaves = [];
+                    this.floatingTexts = [];
+                }
+
+                emitSparks(x, y, color, count = 18, dirX = 0, speedScale = 1) {
+                    for (let i = 0; i < count; i++) {
+                        const spreadAngle = dirX !== 0
+                            ? (Math.random() - 0.5) * Math.PI * 0.9
+                            : Math.random() * Math.PI * 2;
+                        const baseAngle = dirX > 0 ? 0 : (dirX < 0 ? Math.PI : 0);
+                        const angle = baseAngle + spreadAngle;
+                        const speed = (160 + Math.random() * 440) * speedScale;
+
+                        this.particles.push({
+                            x,
+                            y,
+                            vx: Math.cos(angle) * speed,
+                            vy: Math.sin(angle) * speed,
+                            radius: 1.8 + Math.random() * 3.2,
+                            color,
+                            life: 1.0,
+                            decay: 1.8 + Math.random() * 1.4
+                        });
+                    }
+                }
+
+                emitShockwave(x, y, color, maxRadius = 150) {
+                    this.shockwaves.push({
+                        x,
+                        y,
+                        radius: 14,
+                        maxRadius,
+                        color,
+                        life: 1.0,
+                        decay: 3.1
+                    });
+                }
+
+                emitFloatingText(x, y, text, color) {
+                    this.floatingTexts.push({
+                        x,
+                        y,
+                        text,
+                        color,
+                        life: 1.15
+                    });
+                }
+
+                update(dt, cryoLeft = false, cryoRight = false) {
+                    for (let i = this.particles.length - 1; i >= 0; i--) {
+                        const p = this.particles[i];
+                        p.x += p.vx * dt;
+                        p.y += p.vy * dt;
+                        p.vx *= 0.96;
+                        p.vy *= 0.96;
+                        p.life -= p.decay * dt;
+                        if (p.life <= 0) this.particles.splice(i, 1);
+                    }
+
+                    for (let i = this.shockwaves.length - 1; i >= 0; i--) {
+                        const s = this.shockwaves[i];
+                        s.radius += (s.maxRadius - s.radius) * Math.min(1, dt * 11);
+                        s.life -= s.decay * dt;
+                        if (s.life <= 0) this.shockwaves.splice(i, 1);
+                    }
+
+                    for (let i = this.floatingTexts.length - 1; i >= 0; i--) {
+                        const ft = this.floatingTexts[i];
+                        ft.y -= 42 * dt;
+                        ft.life -= dt;
+                        if (ft.life <= 0) this.floatingTexts.splice(i, 1);
+                    }
+
+                    if (cryoLeft) this.updateFlakeList(this.snowflakesLeft, dt);
+                    if (cryoRight) this.updateFlakeList(this.snowflakesRight, dt);
+                }
+
+                updateFlakeList(list, dt) {
+                    for (const sf of list) {
+                        sf.x += sf.vx * dt;
+                        sf.y += sf.vy * dt;
+                        sf.rot += sf.vRot * dt;
+                        if (sf.y > CONFIG.WORLD_HEIGHT + 12) {
+                            sf.y = -12;
+                            sf.x = sf.minX + Math.random() * (sf.maxX - sf.minX);
+                        }
+                        if (sf.x < sf.minX) sf.x = sf.maxX;
+                        if (sf.x > sf.maxX) sf.x = sf.minX;
+                    }
+                }
+
+                drawCryoSnowflakes(ctx, cryoLeft, cryoRight) {
+                    ctx.save();
+                    ctx.strokeStyle = 'rgba(186, 230, 253, 0.45)';
+                    ctx.lineWidth = 1.6;
+                    const drawList = (list) => {
+                        for (const sf of list) {
+                            ctx.save();
+                            ctx.translate(sf.x, sf.y);
+                            ctx.rotate(sf.rot);
+                            for (let a = 0; a < 3; a++) {
+                                ctx.rotate(Math.PI / 3);
+                                ctx.beginPath();
+                                ctx.moveTo(-sf.size, 0);
+                                ctx.lineTo(sf.size, 0);
+                                ctx.stroke();
+                            }
+                            ctx.restore();
+                        }
+                    };
+                    if (cryoLeft) drawList(this.snowflakesLeft);
+                    if (cryoRight) drawList(this.snowflakesRight);
+                    ctx.restore();
+                }
+
+                draw(ctx) {
+                    ctx.save();
+                    for (const s of this.shockwaves) {
+                        ctx.globalAlpha = Math.max(0, s.life * 0.78);
+                        ctx.strokeStyle = s.color;
+                        ctx.lineWidth = 4 * s.life;
+                        ctx.shadowColor = s.color;
+                        ctx.shadowBlur = 18;
+                        ctx.beginPath();
+                        ctx.arc(s.x, s.y, s.radius, 0, Math.PI * 2);
+                        ctx.stroke();
+                    }
+
+                    for (const p of this.particles) {
+                        ctx.globalAlpha = Math.max(0, p.life);
+                        ctx.fillStyle = p.color;
+                        ctx.shadowColor = p.color;
+                        ctx.shadowBlur = 10;
+                        ctx.beginPath();
+                        ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
+                        ctx.fill();
+                    }
+
+                    for (const ft of this.floatingTexts) {
+                        ctx.globalAlpha = Math.min(1, ft.life * 1.4);
+                        ctx.font = '900 22px system-ui, -apple-system, sans-serif';
+                        ctx.fillStyle = ft.color;
+                        ctx.shadowColor = ft.color;
+                        ctx.shadowBlur = 14;
+                        ctx.textAlign = 'center';
+                        ctx.fillText(ft.text, ft.x, ft.y);
+                    }
+                    ctx.restore();
+                }
+            }
+
+            /* ========================================================================
+               3. Ball: Física, Tamanho Variável (Gigante/Micro), Portais e Rastro
+               ======================================================================== */
+            class Ball {
+                constructor() {
+                    this.baseRadius = CONFIG.BALL.BASE_RADIUS;
+                    this.radius = this.baseRadius;
+                    this.baseServeSpeed = CONFIG.BALL.BASE_SPEED;
+                    this.reset();
+                }
+
+                reset() {
+                    this.x = CONFIG.WORLD_WIDTH / 2;
+                    this.y = CONFIG.WORLD_HEIGHT / 2;
+                    this.vx = 0;
+                    this.vy = 0;
+                    this.speed = this.baseServeSpeed;
+                    this.isSupercharged = false;
+                    this.chargeColor = CONFIG.COLORS.ballNormal;
+                    this.lastHitter = null; // 'player' | 'ai' | null
+                    this.wasInCryoLeft = false;
+                    this.wasInCryoRight = false;
+                    this.portalCooldown = 0;
+                    this.trail = [];
+                }
+
+                launch(directionX, customAngle = null) {
+                    const angle = customAngle !== null
+                        ? customAngle
+                        : (Math.random() * 2 - 1) * (Math.PI / 6.5);
+                    this.speed = this.baseServeSpeed;
+                    this.vx = Math.cos(angle) * this.speed * directionX;
+                    this.vy = Math.sin(angle) * this.speed;
+                    this.isSupercharged = false;
+                    this.chargeColor = CONFIG.COLORS.ballNormal;
+                    this.lastHitter = null;
+                    this.wasInCryoLeft = false;
+                    this.wasInCryoRight = false;
+                    this.portalCooldown = 0;
+                    this.trail = [];
+                }
+
+                cloneWithAngleOffset(angleOffset) {
+                    const clone = new Ball();
+                    clone.x = this.x;
+                    clone.y = this.y;
+                    clone.speed = this.speed;
+                    clone.isSupercharged = this.isSupercharged;
+                    clone.chargeColor = this.chargeColor;
+                    clone.lastHitter = this.lastHitter;
+                    clone.wasInCryoLeft = this.wasInCryoLeft;
+                    clone.wasInCryoRight = this.wasInCryoRight;
+                    clone.portalCooldown = this.portalCooldown;
+                    clone.radius = this.radius;
+
+                    const currentAngle = Math.atan2(this.vy, this.vx);
+                    const newAngle = currentAngle + angleOffset;
+                    clone.vx = Math.cos(newAngle) * clone.speed;
+                    clone.vy = Math.sin(newAngle) * clone.speed;
+                    return clone;
+                }
+
+                stripSupercharge() {
+                    this.isSupercharged = false;
+                    this.chargeColor = CONFIG.COLORS.ballNormal;
+                    this.speed = this.baseServeSpeed;
+                    const mag = Math.hypot(this.vx, this.vy) || 1;
+                    this.vx = (this.vx / mag) * this.speed;
+                    this.vy = (this.vy / mag) * this.speed;
+                }
+
+                recordTrail(inCryo = false, sizeState = 'normal') {
+                    let trailCol = this.isSupercharged ? this.chargeColor : CONFIG.COLORS.p1;
+                    if (inCryo) trailCol = '#7dd3fc';
+                    else if (sizeState === 'giant' || sizeState === 'micro') trailCol = CONFIG.COLORS.orbGold;
+
+                    this.trail.push({
+                        x: this.x,
+                        y: this.y,
+                        r: this.radius,
+                        color: trailCol
+                    });
+                    const maxLen = this.isSupercharged ? 16 : 9;
+                    if (this.trail.length > maxLen) {
+                        this.trail.shift();
+                    }
+                }
+
+                draw(ctx, inCryo = false, sizeState = 'normal') {
+                    ctx.save();
+
+                    let activeColor = this.isSupercharged ? this.chargeColor : CONFIG.COLORS.ballNormal;
+                    if (inCryo) activeColor = '#bae6fd';
+                    else if (sizeState === 'giant' || sizeState === 'micro') activeColor = CONFIG.COLORS.orbGold;
+
+                    for (let i = 0; i < this.trail.length; i++) {
+                        const pt = this.trail[i];
+                        const ratio = (i + 1) / this.trail.length;
+                        ctx.globalAlpha = ratio * (this.isSupercharged ? 0.55 : 0.25);
+                        ctx.fillStyle = pt.color;
+                        ctx.beginPath();
+                        ctx.arc(pt.x, pt.y, pt.r * (0.4 + ratio * 0.6), 0, Math.PI * 2);
+                        ctx.fill();
+                    }
+
+                    ctx.globalAlpha = 1;
+                    ctx.shadowColor = activeColor;
+                    ctx.shadowBlur = this.isSupercharged ? 26 : 15;
+                    ctx.fillStyle = '#ffffff';
+                    ctx.beginPath();
+                    ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2);
+                    ctx.fill();
+
+                    if (this.isSupercharged || inCryo || sizeState !== 'normal') {
+                        ctx.strokeStyle = activeColor;
+                        ctx.lineWidth = 3;
+                        ctx.beginPath();
+                        ctx.arc(this.x, this.y, this.radius + 3, 0, Math.PI * 2);
+                        ctx.stroke();
+                    }
+
+                    ctx.restore();
+                }
+            }
+
+            /* ========================================================================
+               4. Paddle: Raquete, Push, Clone Espelho, Boss e Efeitos Visuais
+               ======================================================================== */
+            class Paddle {
+                constructor(side, color) {
+                    this.side = side; // 'left' | 'right'
+                    this.color = color;
+                    this.baseWidth = CONFIG.PADDLE.BASE_WIDTH;
+                    this.baseHeight = CONFIG.PADDLE.BASE_HEIGHT;
+                    this.width = this.baseWidth;
+                    this.height = this.baseHeight;
+                    this.targetWidth = this.width;
+                    this.targetHeight = this.height;
+                    this.baseX = side === 'left'
+                        ? CONFIG.PADDLE.REST_X_MARGIN
+                        : CONFIG.WORLD_WIDTH - CONFIG.PADDLE.REST_X_MARGIN - this.width;
+                    this.x = this.baseX;
+                    this.y = (CONFIG.WORLD_HEIGHT - this.height) / 2;
+                    this.vy = 0;
+
+                    this.pushState = 'IDLE'; // 'IDLE' | 'WINDUP' | 'STRIKE' | 'RECOVER'
+                    this.stateTimer = 0;
+                    this.cooldownTimer = 0;
+                    this.superPushActive = false;
+                    this.ghosts = [];
+
+                    this.fxState = {
+                        webbed: false,
+                        shrunk: false,
+                        glitch: false,
+                        heavy: false,
+                        flicker: false
+                    };
+                    this.fxPulse = 0;
+                    this.isBoss = false;
+                    this.coreArmorActive = false;
+                }
+
+                reset(isBoss = false) {
+                    this.isBoss = isBoss;
+                    this.coreArmorActive = false;
+                    this.color = isBoss ? CONFIG.COLORS.boss : (this.side === 'left' ? CONFIG.COLORS.p1 : CONFIG.COLORS.p2);
+                    this.width = isBoss ? this.baseWidth * 1.25 : this.baseWidth;
+                    this.height = isBoss ? this.baseHeight * 1.5 : this.baseHeight;
+                    this.targetWidth = this.width;
+                    this.targetHeight = this.height;
+                    this.superPushActive = false;
+                    this.fxState = { webbed: false, shrunk: false, glitch: false, heavy: false, flicker: false };
+
+                    this.baseX = this.side === 'left'
+                        ? CONFIG.PADDLE.REST_X_MARGIN
+                        : CONFIG.WORLD_WIDTH - CONFIG.PADDLE.REST_X_MARGIN - this.width;
+                    this.x = this.baseX;
+                    this.y = (CONFIG.WORLD_HEIGHT - this.height) / 2;
+                    this.vy = 0;
+                    this.pushState = 'IDLE';
+                    this.stateTimer = 0;
+                    this.cooldownTimer = 0;
+                    this.ghosts = [];
+                }
+
+                get isPushActive() {
+                    return this.pushState === 'STRIKE';
+                }
+
+                get chargeRatio() {
+                    if (this.pushState !== 'IDLE') return 0;
+                    if (this.cooldownTimer <= 0) return 1;
+                    return 1 - (this.cooldownTimer / CONFIG.PADDLE.COOLDOWN);
+                }
+
+                triggerPush(audio, particles) {
+                    if (this.fxState.webbed) return false;
+                    if (this.pushState !== 'IDLE' || this.cooldownTimer > 0) return false;
+
+                    this.pushState = 'WINDUP';
+                    this.stateTimer = CONFIG.PADDLE.WINDUP_DURATION;
+                    audio.pushWindup();
+                    particles.emitSparks(
+                        this.x + this.width / 2,
+                        this.y + this.height / 2,
+                        this.color,
+                        10,
+                        this.side === 'left' ? -1 : 1,
+                        0.6
+                    );
+                    return true;
+                }
+
+                update(dt, fx = {}) {
+                    this.fxPulse += dt * 10;
+
+                    this.fxState.webbed = (fx.web || 0) > 0;
+                    this.fxState.shrunk = (fx.shrink || 0) > 0;
+                    this.fxState.glitch = (fx.glitch || 0) > 0;
+                    this.fxState.heavy = (fx.heavy || 0) > 0;
+                    this.fxState.flicker = (fx.flicker || 0) > 0;
+                    this.coreArmorActive = !!fx.coreArmor;
+
+                    // Modificadores de tamanho (Boss mantém 1.5x base)
+                    const bossMult = this.isBoss ? 1.5 : 1.0;
+                    let heightMult = bossMult;
+                    if ((fx.expand || 0) > 0) heightMult *= 1.5;
+                    if ((fx.shrink || 0) > 0) heightMult *= 0.75;
+
+                    this.targetHeight = this.baseHeight * heightMult;
+                    this.superPushActive = (fx.superPush || 0) > 0;
+
+                    const baseW = this.isBoss ? this.baseWidth * 1.25 : this.baseWidth;
+                    this.targetWidth = this.superPushActive ? baseW * 1.48 : baseW;
+
+                    const prevHeight = this.height;
+                    this.height += (this.targetHeight - this.height) * Math.min(1, dt * 12);
+                    this.width += (this.targetWidth - this.width) * Math.min(1, dt * 12);
+                    this.y -= (this.height - prevHeight) / 2;
+
+                    this.baseX = this.side === 'left'
+                        ? CONFIG.PADDLE.REST_X_MARGIN
+                        : CONFIG.WORLD_WIDTH - CONFIG.PADDLE.REST_X_MARGIN - this.width;
+
+                    if (this.cooldownTimer > 0) {
+                        this.cooldownTimer = Math.max(0, this.cooldownTimer - dt);
+                    }
+
+                    const dir = this.side === 'left' ? 1 : -1;
+                    const strikeReach = this.superPushActive
+                        ? CONFIG.PADDLE.STRIKE_OFFSET * 1.38
+                        : CONFIG.PADDLE.STRIKE_OFFSET;
+
+                    if (this.pushState === 'IDLE') {
+                        this.x = this.baseX;
+                    } else if (this.pushState === 'WINDUP') {
+                        this.stateTimer -= dt;
+                        const progress = 1 - Math.max(0, this.stateTimer / CONFIG.PADDLE.WINDUP_DURATION);
+                        const ease = 1 - Math.pow(1 - progress, 2);
+                        this.x = this.baseX + (CONFIG.PADDLE.WINDUP_OFFSET * dir * ease);
+
+                        if (this.stateTimer <= 0) {
+                            this.pushState = 'STRIKE';
+                            this.stateTimer = CONFIG.PADDLE.STRIKE_DURATION;
+                        }
+                    } else if (this.pushState === 'STRIKE') {
+                        this.stateTimer -= dt;
+                        const progress = 1 - Math.max(0, this.stateTimer / CONFIG.PADDLE.STRIKE_DURATION);
+                        const startOffset = CONFIG.PADDLE.WINDUP_OFFSET * dir;
+                        const endOffset = strikeReach * dir;
+                        const ease = 1 - Math.pow(1 - progress, 3);
+                        this.x = this.baseX + startOffset + (endOffset - startOffset) * ease;
+
+                        this.ghosts.push({
+                            x: this.x,
+                            y: this.y,
+                            w: this.width,
+                            h: this.height,
+                            alpha: 0.55
+                        });
+
+                        if (this.stateTimer <= 0) {
+                            this.pushState = 'RECOVER';
+                            this.stateTimer = CONFIG.PADDLE.RECOVER_DURATION;
+                        }
+                    } else if (this.pushState === 'RECOVER') {
+                        this.stateTimer -= dt;
+                        const progress = 1 - Math.max(0, this.stateTimer / CONFIG.PADDLE.RECOVER_DURATION);
+                        const startOffset = strikeReach * dir;
+                        this.x = this.baseX + startOffset * (1 - progress);
+
+                        if (this.stateTimer <= 0) {
+                            this.pushState = 'IDLE';
+                            this.x = this.baseX;
+                            this.cooldownTimer = CONFIG.PADDLE.COOLDOWN;
+                        }
+                    }
+
+                    for (let i = this.ghosts.length - 1; i >= 0; i--) {
+                        this.ghosts[i].alpha -= dt * 3.8;
+                        if (this.ghosts[i].alpha <= 0) {
+                            this.ghosts.splice(i, 1);
+                        }
+                    }
+                }
+
+                getCloneHitbox() {
+                    const cloneY = CONFIG.WORLD_HEIGHT - this.y - this.height;
+                    return {
+                        x: this.x,
+                        y: cloneY,
+                        width: this.width,
+                        height: this.height,
+                        color: this.color,
+                        isPushActive: this.isPushActive,
+                        superPushActive: this.superPushActive,
+                        coreArmorActive: false
+                    };
+                }
+
+                drawClone(ctx) {
+                    const clone = this.getCloneHitbox();
+                    ctx.save();
+                    ctx.strokeStyle = this.pushState === 'STRIKE' ? '#ffffff' : this.color;
+                    ctx.lineWidth = 2.6;
+                    ctx.setLineDash([10, 6]);
+                    ctx.shadowColor = this.color;
+                    ctx.shadowBlur = 16;
+
+                    this.roundRect(ctx, clone.x, clone.y, clone.width, clone.height, 8);
+                    ctx.stroke();
+
+                    ctx.globalAlpha = 0.14;
+                    ctx.fillStyle = this.color;
+                    ctx.fill();
+                    ctx.restore();
+                }
+
+                draw(ctx) {
+                    ctx.save();
+
+                    const flickerAlpha = this.fxState.flicker
+                        ? (Math.sin(this.fxPulse * 1.4) > 0 ? 0.92 : 0.12)
+                        : 1.0;
+
+                    const drawH = this.height;
+                    const drawY = this.y;
+
+                    // 1. Rastros Fantasmas do Push
+                    for (const g of this.ghosts) {
+                        ctx.globalAlpha = g.alpha * 0.45 * flickerAlpha;
+                        ctx.fillStyle = this.isBoss ? CONFIG.COLORS.bossGlow : this.color;
+                        ctx.shadowColor = this.isBoss ? CONFIG.COLORS.bossGlow : this.color;
+                        ctx.shadowBlur = this.isBoss ? 16 : 8;
+                        this.roundRect(ctx, g.x, g.y, g.w, g.h, 8);
+                        ctx.fill();
+                    }
+
+                    // 2. Halo de Antecipação (Wind-up)
+                    if (this.pushState === 'WINDUP') {
+                        const progress = 1 - (this.stateTimer / CONFIG.PADDLE.WINDUP_DURATION);
+                        ctx.globalAlpha = (0.35 + progress * 0.45) * flickerAlpha;
+                        ctx.strokeStyle = this.isBoss ? CONFIG.COLORS.boss : this.color;
+                        ctx.lineWidth = 3;
+                        ctx.shadowColor = this.isBoss ? CONFIG.COLORS.bossGlow : this.color;
+                        ctx.shadowBlur = 22;
+                        this.roundRect(ctx, this.x - 6, drawY - 6, this.width + 12, drawH + 12, 12);
+                        ctx.stroke();
+                    }
+
+                    // 3. Corpo Principal da Barra (Visual exclusivo Vermelho Escuro Neon para o Boss)
+                    ctx.globalAlpha = 1.0 * flickerAlpha;
+                    if (this.isBoss) {
+                        ctx.shadowColor = CONFIG.COLORS.bossGlow;
+                        ctx.shadowBlur = this.pushState === 'STRIKE' ? 34 : (this.superPushActive ? 28 : 22);
+                        ctx.fillStyle = CONFIG.COLORS.bossFill;
+                        this.roundRect(ctx, this.x, drawY, this.width, drawH, 8);
+                        ctx.fill();
+
+                        // Borda neon carmesim intensa
+                        ctx.strokeStyle = this.pushState === 'STRIKE' ? '#ff3355' : CONFIG.COLORS.boss;
+                        ctx.lineWidth = 3;
+                        this.roundRect(ctx, this.x, drawY, this.width, drawH, 8);
+                        ctx.stroke();
+
+                        // Detalhes internos de circuito em vermelho escuro (#9e001c)
+                        ctx.save();
+                        ctx.strokeStyle = CONFIG.COLORS.bossCircuit;
+                        ctx.lineWidth = 1.8;
+                        ctx.shadowBlur = 6;
+                        const cx = this.x + this.width / 2;
+                        ctx.beginPath();
+                        ctx.moveTo(cx, drawY + 14);
+                        ctx.lineTo(cx, drawY + drawH - 14);
+                        for (let cy = drawY + 28; cy <= drawY + drawH - 28; cy += 28) {
+                            ctx.moveTo(this.x + 5, cy);
+                            ctx.lineTo(cx, cy - 6);
+                            ctx.lineTo(this.x + this.width - 5, cy);
+                        }
+                        ctx.stroke();
+
+                        // Nós energéticos nos extremos do circuito
+                        ctx.fillStyle = CONFIG.COLORS.boss;
+                        ctx.beginPath();
+                        ctx.arc(cx, drawY + 14, 2.6, 0, Math.PI * 2);
+                        ctx.arc(cx, drawY + drawH - 14, 2.6, 0, Math.PI * 2);
+                        ctx.fill();
+                        ctx.restore();
+                    } else {
+                        ctx.shadowColor = this.color;
+                        ctx.shadowBlur = this.pushState === 'STRIKE' ? 28 : (this.superPushActive ? 22 : 16);
+                        ctx.fillStyle = this.pushState === 'STRIKE' ? '#ffffff' : this.color;
+                        this.roundRect(ctx, this.x, drawY, this.width, drawH, 8);
+                        ctx.fill();
+
+                        // 4. Núcleo Interno Escuro (Estética Circuito Tron)
+                        if (this.pushState !== 'STRIKE') {
+                            ctx.shadowBlur = 0;
+                            ctx.fillStyle = 'rgba(4, 7, 13, 0.72)';
+                            const inset = this.superPushActive ? 5 : 4;
+                            this.roundRect(ctx, this.x + inset, drawY + 10, this.width - inset * 2, drawH - 20, 4);
+                            ctx.fill();
+
+                            ctx.fillStyle = this.color;
+                            ctx.fillRect(this.x + this.width / 2 - 1.5, drawY + 16, 3, drawH - 32);
+                        }
+                    }
+
+                    // 5. Borda extra energética quando Super Push está ativo
+                    if (this.superPushActive) {
+                        ctx.globalAlpha = 0.9 * flickerAlpha;
+                        ctx.strokeStyle = '#ffffff';
+                        ctx.lineWidth = 2;
+                        this.roundRect(ctx, this.x - 2, drawY - 2, this.width + 4, drawH + 4, 10);
+                        ctx.stroke();
+                    }
+
+                    // 5b. Blindagem de Núcleo do Boss (46% centrais blindados)
+                    if (this.coreArmorActive) {
+                        const coreH = drawH * 0.46;
+                        const coreTop = drawY + (drawH - coreH) / 2;
+                        ctx.globalAlpha = 0.98;
+                        ctx.fillStyle = '#3b000b';
+                        ctx.shadowColor = '#ffcc00';
+                        ctx.shadowBlur = 24;
+                        this.roundRect(ctx, this.x - 4, coreTop, this.width + 8, coreH, 6);
+                        ctx.fill();
+
+                        ctx.strokeStyle = '#ffcc00';
+                        ctx.lineWidth = 2.8;
+                        this.roundRect(ctx, this.x - 4, coreTop, this.width + 8, coreH, 6);
+                        ctx.stroke();
+
+                        ctx.fillStyle = '#ffcc00';
+                        ctx.fillRect(this.x + this.width / 2 - 2, coreTop + 10, 4, coreH - 20);
+                    }
+
+                    // 6. Visual de Teia Cibernética envolvendo a raquete (trava o Push)
+                    if (this.fxState.webbed) {
+                        ctx.globalAlpha = 0.95 * flickerAlpha;
+                        ctx.strokeStyle = CONFIG.COLORS.orbRed;
+                        ctx.shadowColor = CONFIG.COLORS.orbRed;
+                        ctx.shadowBlur = 14;
+                        ctx.lineWidth = 2.2;
+                        this.roundRect(ctx, this.x - 5, drawY - 5, this.width + 10, drawH + 10, 11);
+                        ctx.stroke();
+
+                        ctx.beginPath();
+                        const steps = 6;
+                        for (let i = 0; i <= steps; i++) {
+                            const wy = drawY + (drawH / steps) * i;
+                            ctx.moveTo(this.x - 6, wy);
+                            ctx.lineTo(this.x + this.width + 6, wy + (i % 2 === 0 ? 10 : -10));
+                        }
+                        ctx.stroke();
+                    }
+
+                    // 7. Visual de Glitch de Controles (interferência magenta)
+                    if (this.fxState.glitch) {
+                        ctx.globalAlpha = 0.85 * flickerAlpha;
+                        ctx.strokeStyle = CONFIG.COLORS.orbRed;
+                        ctx.lineWidth = 2;
+                        for (let i = 0; i < 3; i++) {
+                            const gy = drawY + Math.random() * drawH;
+                            ctx.beginPath();
+                            ctx.moveTo(this.x - 10, gy);
+                            ctx.lineTo(this.x + this.width + 10, gy);
+                            ctx.stroke();
+                        }
+                    }
+
+                    // 8. Visual de Sobrecarga / Pesado
+                    if (this.fxState.heavy) {
+                        ctx.globalAlpha = 0.9 * flickerAlpha;
+                        ctx.strokeStyle = CONFIG.COLORS.orbRed;
+                        ctx.lineWidth = 2.4;
+                        const arrowOffset = (this.fxPulse * 6) % 18;
+                        for (let i = 0; i < 2; i++) {
+                            const ay = drawY + drawH + 10 + i * 11 + arrowOffset * 0.4;
+                            const cx = this.x + this.width / 2;
+                            ctx.beginPath();
+                            ctx.moveTo(cx - 10, ay - 6);
+                            ctx.lineTo(cx, ay);
+                            ctx.lineTo(cx + 10, ay - 6);
+                            ctx.stroke();
+                        }
+                    }
+
+                    ctx.restore();
+                }
+
+                roundRect(ctx, x, y, w, h, r) {
+                    ctx.beginPath();
+                    ctx.moveTo(x + r, y);
+                    ctx.arcTo(x + w, y, x + w, y + h, r);
+                    ctx.arcTo(x + w, y + h, x, y + h, r);
+                    ctx.arcTo(x, y + h, x, y, r);
+                    ctx.arcTo(x, y, x + w, y, r);
+                    ctx.closePath();
+                }
+            }
+
+            /* ========================================================================
+               5. ArenaEffects: Gerencia Timers Simétricos de Jogador e IA, Fenômenos
+                  Neutros e Habilidades Exclusivas do Boss (Fase 5)
+               ======================================================================== */
+            class ArenaEffects {
+                constructor() {
+                    this.reset();
+                }
+
+                reset() {
+                    // Efeitos no Jogador 1 (Power-ups Azuis + Power-downs Vermelhos)
+                    this.player = {
+                        cryo: 0,
+                        clone: 0,
+                        expand: 0,
+                        superPush: 0,
+                        laser: 0,
+                        magnet: 0,
+                        web: 0,
+                        shrink: 0,
+                        glitch: 0,
+                        heavy: 0,
+                        flicker: 0
+                    };
+
+                    // Efeitos na IA / Jogador 2
+                    this.ai = {
+                        cryo: 0,
+                        clone: 0,
+                        expand: 0,
+                        superPush: 0,
+                        laser: 0,
+                        magnet: 0,
+                        web: 0,
+                        shrink: 0,
+                        glitch: 0,
+                        heavy: 0,
+                        flicker: 0,
+                        coreArmor: false
+                    };
+
+                    // Fenômenos Neutros de Arena (Dourados)
+                    this.arena = {
+                        centerWall: 0,
+                        giantBall: 0,
+                        microBall: 0,
+                        vortex: 0
+                    };
+
+                    // Física da Barreira Móvel Central
+                    this.wallObj = {
+                        x: CONFIG.WORLD_WIDTH / 2 - 12,
+                        y: CONFIG.WORLD_HEIGHT / 2 - 115,
+                        width: 24,
+                        height: 230,
+                        vy: 330
+                    };
+
+                    // Estado das Habilidades Exclusivas do Boss (Fase 5)
+                    this.boss = {
+                        portalsTimer: 0,
+                        portalA: { x: CONFIG.WORLD_WIDTH * 0.44, y: 185, radius: 46 },
+                        portalB: { x: CONFIG.WORLD_WIDTH * 0.62, y: CONFIG.WORLD_HEIGHT - 185, radius: 46 },
+                        astralBars: [],
+                        firewallBlocks: [],
+                        empBeam: null
+                    };
+
+                    this.animTime = 0;
+                    this.multiballTrigger = false;
+                }
+
+                update(dt) {
+                    this.animTime += dt;
+
+                    for (const k of Object.keys(this.player)) {
+                        if (typeof this.player[k] === 'number' && this.player[k] > 0) {
+                            this.player[k] = Math.max(0, this.player[k] - dt);
+                        }
+                    }
+
+                    for (const k of Object.keys(this.ai)) {
+                        if (typeof this.ai[k] === 'number' && this.ai[k] > 0) {
+                            this.ai[k] = Math.max(0, this.ai[k] - dt);
+                        }
+                    }
+
+                    for (const k of Object.keys(this.arena)) {
+                        if (this.arena[k] > 0) this.arena[k] = Math.max(0, this.arena[k] - dt);
+                    }
+
+                    if (this.arena.centerWall > 0) {
+                        const w = this.wallObj;
+                        w.y += w.vy * dt;
+                        const margin = 45;
+                        if (w.y <= margin) {
+                            w.y = margin;
+                            w.vy = Math.abs(w.vy);
+                        } else if (w.y + w.height >= CONFIG.WORLD_HEIGHT - margin) {
+                            w.y = CONFIG.WORLD_HEIGHT - margin - w.height;
+                            w.vy = -Math.abs(w.vy);
+                        }
+                    }
+
+                    if (this.boss.portalsTimer > 0) {
+                        this.boss.portalsTimer = Math.max(0, this.boss.portalsTimer - dt);
+                    }
+
+                    for (let i = this.boss.astralBars.length - 1; i >= 0; i--) {
+                        const bar = this.boss.astralBars[i];
+                        bar.x += bar.vx * dt;
+                        if (bar.x + bar.width < 0) {
+                            this.boss.astralBars.splice(i, 1);
+                        }
+                    }
+                }
+
+                applyOrbEffect(orb, ball, audio, particles) {
+                    const bx = orb.x;
+                    const by = orb.y;
+
+                    if (orb.category === 'blue') {
+                        const isAI = ball.lastHitter === 'ai';
+                        const target = isAI ? this.ai : this.player;
+                        const prefix = isAI ? 'IA: ' : '';
+
+                        if (orb.type === 'cryo') target.cryo = orb.duration;
+                        if (orb.type === 'clone') target.clone = orb.duration;
+                        if (orb.type === 'expand') target.expand = orb.duration;
+                        if (orb.type === 'superPush') target.superPush = orb.duration;
+                        if (orb.type === 'laser') target.laser = orb.duration;
+                        if (orb.type === 'magnet') target.magnet = orb.duration;
+
+                        audio.powerUpCollect();
+                        particles.emitShockwave(bx, by, CONFIG.COLORS.orbBlue, 145);
+                        particles.emitSparks(bx, by, CONFIG.COLORS.orbBlue, 26, 0, 1.15);
+                        particles.emitFloatingText(bx, by - 34, prefix + orb.name, CONFIG.COLORS.orbBlue);
+                    } else if (orb.category === 'red') {
+                        const target = ball.lastHitter === 'ai' ? this.ai : this.player;
+                        const victimLabel = ball.lastHitter === 'ai' ? 'IA: ' : 'P1: ';
+
+                        if (orb.type === 'web') target.web = orb.duration;
+                        if (orb.type === 'shrink') target.shrink = orb.duration;
+                        if (orb.type === 'glitch') target.glitch = orb.duration;
+                        if (orb.type === 'heavy') target.heavy = orb.duration;
+                        if (orb.type === 'flicker') target.flicker = orb.duration;
+
+                        audio.powerDownTrigger();
+                        particles.emitShockwave(bx, by, CONFIG.COLORS.orbRed, 145);
+                        particles.emitSparks(bx, by, CONFIG.COLORS.orbRed, 28, 0, 1.2);
+                        particles.emitFloatingText(bx, by - 34, victimLabel + orb.name, CONFIG.COLORS.orbRed);
+                    } else if (orb.category === 'gold') {
+                        if (orb.type === 'centerWall') {
+                            this.arena.centerWall = orb.duration;
+                        } else if (orb.type === 'giantBall') {
+                            this.arena.microBall = 0;
+                            this.arena.giantBall = orb.duration;
+                        } else if (orb.type === 'microBall') {
+                            this.arena.giantBall = 0;
+                            this.arena.microBall = orb.duration;
+                        } else if (orb.type === 'vortex') {
+                            this.arena.vortex = orb.duration;
+                        } else if (orb.type === 'multiball') {
+                            this.multiballTrigger = true;
+                        }
+
+                        audio.neutralPhenomenon();
+                        particles.emitShockwave(bx, by, CONFIG.COLORS.orbGold, 165);
+                        particles.emitSparks(bx, by, CONFIG.COLORS.orbGold, 30, 0, 1.25);
+                        particles.emitFloatingText(bx, by - 34, orb.name, CONFIG.COLORS.orbGold);
+                    }
+                }
+
+                getBallSizeState() {
+                    if (this.arena.giantBall > 0) return 'giant';
+                    if (this.arena.microBall > 0) return 'micro';
+                    return 'normal';
+                }
+
+                getBallRadiusMultiplier() {
+                    if (this.arena.giantBall > 0) return 1.85;
+                    if (this.arena.microBall > 0) return 0.58;
+                    return 1.0;
+                }
+
+                getBallSpeedMultiplier() {
+                    if (this.arena.giantBall > 0) return 0.72;
+                    if (this.arena.microBall > 0) return 1.32;
+                    return 1.0;
+                }
+
+                drawCourtEffects(ctx, p1, p2, balls) {
+                    const halfW = CONFIG.WORLD_WIDTH / 2;
+
+                    // 1a. Zona Criogênica na metade esquerda (P1)
+                    if (this.player.cryo > 0) {
+                        ctx.save();
+                        const grad = ctx.createLinearGradient(0, 0, halfW, 0);
+                        grad.addColorStop(0, 'rgba(0, 195, 255, 0.16)');
+                        grad.addColorStop(0.85, 'rgba(0, 195, 255, 0.11)');
+                        grad.addColorStop(1, 'rgba(56, 189, 248, 0.24)');
+                        ctx.fillStyle = grad;
+                        ctx.fillRect(0, 0, halfW, CONFIG.WORLD_HEIGHT);
+
+                        ctx.strokeStyle = '#7dd3fc';
+                        ctx.lineWidth = 4;
+                        ctx.shadowColor = '#00f3ff';
+                        ctx.shadowBlur = 18;
+                        ctx.beginPath();
+                        ctx.moveTo(halfW, 0);
+                        ctx.lineTo(halfW, CONFIG.WORLD_HEIGHT);
+                        ctx.stroke();
+                        ctx.restore();
+                    }
+
+                    // 1b. Zona Criogênica na metade direita (IA na Fase 4)
+                    if (this.ai.cryo > 0) {
+                        ctx.save();
+                        const grad = ctx.createLinearGradient(CONFIG.WORLD_WIDTH, 0, halfW, 0);
+                        grad.addColorStop(0, 'rgba(0, 195, 255, 0.16)');
+                        grad.addColorStop(0.85, 'rgba(0, 195, 255, 0.11)');
+                        grad.addColorStop(1, 'rgba(56, 189, 248, 0.24)');
+                        ctx.fillStyle = grad;
+                        ctx.fillRect(halfW, 0, halfW, CONFIG.WORLD_HEIGHT);
+
+                        ctx.strokeStyle = '#7dd3fc';
+                        ctx.lineWidth = 4;
+                        ctx.shadowColor = '#00f3ff';
+                        ctx.shadowBlur = 18;
+                        ctx.beginPath();
+                        ctx.moveTo(halfW, 0);
+                        ctx.lineTo(halfW, CONFIG.WORLD_HEIGHT);
+                        ctx.stroke();
+                        ctx.restore();
+                    }
+
+                    // 2. Vórtice Gravitacional no centro da arena
+                    if (this.arena.vortex > 0) {
+                        const cx = CONFIG.WORLD_WIDTH / 2;
+                        const cy = CONFIG.WORLD_HEIGHT / 2;
+                        ctx.save();
+                        ctx.translate(cx, cy);
+
+                        const vGrad = ctx.createRadialGradient(0, 0, 15, 0, 0, 240);
+                        vGrad.addColorStop(0, 'rgba(255, 204, 0, 0.22)');
+                        vGrad.addColorStop(0.6, 'rgba(255, 204, 0, 0.07)');
+                        vGrad.addColorStop(1, 'rgba(255, 204, 0, 0)');
+                        ctx.fillStyle = vGrad;
+                        ctx.beginPath();
+                        ctx.arc(0, 0, 240, 0, Math.PI * 2);
+                        ctx.fill();
+
+                        ctx.strokeStyle = CONFIG.COLORS.orbGold;
+                        ctx.shadowColor = CONFIG.COLORS.orbGold;
+                        ctx.shadowBlur = 14;
+                        for (let r = 45; r <= 195; r += 50) {
+                            ctx.save();
+                            ctx.rotate(this.animTime * (r % 100 === 45 ? 1.8 : -1.3));
+                            ctx.globalAlpha = 0.45;
+                            ctx.lineWidth = 2.2;
+                            ctx.setLineDash([28, 22]);
+                            ctx.beginPath();
+                            ctx.arc(0, 0, r, 0, Math.PI * 2);
+                            ctx.stroke();
+                            ctx.restore();
+                        }
+                        ctx.restore();
+                    }
+
+                    // 3a. Campo Magnético P1
+                    if (this.player.magnet > 0) {
+                        this.drawMagnetField(ctx, p1, balls, true);
+                    }
+
+                    // 3b. Campo Magnético IA
+                    if (this.ai.magnet > 0) {
+                        this.drawMagnetField(ctx, p2, balls, false);
+                    }
+
+                    // 4. Barreira Móvel Central (Dourada)
+                    if (this.arena.centerWall > 0) {
+                        const w = this.wallObj;
+                        ctx.save();
+                        ctx.fillStyle = CONFIG.COLORS.orbGold;
+                        ctx.shadowColor = CONFIG.COLORS.orbGold;
+                        ctx.shadowBlur = 22;
+                        ctx.beginPath();
+                        ctx.roundRect(w.x, w.y, w.width, w.height, 8);
+                        ctx.fill();
+
+                        ctx.fillStyle = 'rgba(4, 8, 18, 0.78)';
+                        ctx.fillRect(w.x + 5, w.y + 8, w.width - 10, w.height - 16);
+
+                        ctx.strokeStyle = CONFIG.COLORS.orbGold;
+                        ctx.lineWidth = 2;
+                        const cx = w.x + w.width / 2;
+                        for (let cy = w.y + 28; cy < w.y + w.height - 20; cy += 36) {
+                            ctx.beginPath();
+                            ctx.moveTo(cx - 5, cy + 4);
+                            ctx.lineTo(cx, cy - 3);
+                            ctx.lineTo(cx + 5, cy + 4);
+                            ctx.stroke();
+                        }
+                        ctx.restore();
+                    }
+
+                    // 5a. Barreira Laser atrás do P1 (x = 18)
+                    if (this.player.laser > 0) {
+                        this.drawLaserBarrier(ctx, 18, this.player.laser, CONFIG.COLORS.p1);
+                    }
+
+                    // 5b. Barreira Laser atrás da IA (x = WORLD_WIDTH - 18)
+                    if (this.ai.laser > 0) {
+                        this.drawLaserBarrier(ctx, CONFIG.WORLD_WIDTH - 18, this.ai.laser, CONFIG.COLORS.p2);
+                    }
+
+                    // 6. Habilidades Exclusivas do Boss (Fase 5)
+                    this.drawBossAbilities(ctx);
+                }
+
+                drawMagnetField(ctx, paddle, balls, isLeft) {
+                    const pCenterX = isLeft ? (paddle.x + paddle.width) : paddle.x;
+                    const pCenterY = paddle.y + paddle.height / 2;
+                    const col = isLeft ? CONFIG.COLORS.p1 : CONFIG.COLORS.p2;
+
+                    ctx.save();
+                    ctx.strokeStyle = col;
+                    ctx.shadowColor = col;
+                    ctx.shadowBlur = 12;
+
+                    for (let i = 1; i <= 3; i++) {
+                        const wave = ((this.animTime * 1.6 + i * 0.33) % 1);
+                        ctx.globalAlpha = (1 - wave) * 0.35;
+                        ctx.lineWidth = 2;
+                        ctx.beginPath();
+                        if (isLeft) {
+                            ctx.arc(pCenterX, pCenterY, 30 + wave * 95, -Math.PI / 2.4, Math.PI / 2.4);
+                        } else {
+                            ctx.arc(pCenterX, pCenterY, 30 + wave * 95, Math.PI - Math.PI / 2.4, Math.PI + Math.PI / 2.4);
+                        }
+                        ctx.stroke();
+                    }
+
+                    for (const b of balls) {
+                        const incoming = isLeft ? (b.vx < 0 && b.x < CONFIG.WORLD_WIDTH * 0.55) : (b.vx > 0 && b.x > CONFIG.WORLD_WIDTH * 0.45);
+                        if (incoming) {
+                            ctx.globalAlpha = 0.32;
+                            ctx.setLineDash([8, 8]);
+                            ctx.lineWidth = 2;
+                            ctx.beginPath();
+                            ctx.moveTo(pCenterX, pCenterY);
+                            ctx.quadraticCurveTo((pCenterX + b.x) / 2, pCenterY, b.x, b.y);
+                            ctx.stroke();
+                        }
+                    }
+                    ctx.restore();
+                }
+
+                drawLaserBarrier(ctx, lx, timer, color) {
+                    const isExpiring = timer <= 3.0;
+                    const blinkFactor = isExpiring
+                        ? (Math.sin(timer * 22) > 0 ? 1.0 : 0.25)
+                        : 1.0;
+                    const pulseAlpha = (0.72 + Math.sin(this.animTime * 6) * 0.25) * blinkFactor;
+
+                    ctx.save();
+                    ctx.strokeStyle = color;
+                    ctx.globalAlpha = pulseAlpha * 0.45;
+                    ctx.lineWidth = 12;
+                    ctx.shadowColor = color;
+                    ctx.shadowBlur = 24;
+                    ctx.beginPath();
+                    ctx.moveTo(lx, 18);
+                    ctx.lineTo(lx, CONFIG.WORLD_HEIGHT - 18);
+                    ctx.stroke();
+
+                    ctx.globalAlpha = 0.95 * blinkFactor;
+                    ctx.strokeStyle = '#ffffff';
+                    ctx.lineWidth = 3.5;
+                    ctx.beginPath();
+                    ctx.moveTo(lx, 18);
+                    ctx.lineTo(lx, CONFIG.WORLD_HEIGHT - 18);
+                    ctx.stroke();
+
+                    ctx.globalAlpha = Math.max(0.4, blinkFactor);
+                    ctx.fillStyle = color;
+                    ctx.fillRect(lx - 10, 6, 20, 16);
+                    ctx.fillRect(lx - 10, CONFIG.WORLD_HEIGHT - 22, 20, 16);
+                    ctx.restore();
+                }
+
+                drawBossAbilities(ctx) {
+                    // A. Portais de Dobra (Wormholes)
+                    if (this.boss.portalsTimer > 0) {
+                        const portals = [this.boss.portalA, this.boss.portalB];
+                        for (let idx = 0; idx < portals.length; idx++) {
+                            const p = portals[idx];
+                            const col = idx === 0 ? CONFIG.COLORS.bossPurple : CONFIG.COLORS.boss;
+                            ctx.save();
+                            ctx.translate(p.x, p.y);
+
+                            const grad = ctx.createRadialGradient(0, 0, 4, 0, 0, p.radius);
+                            grad.addColorStop(0, '#ffffff');
+                            grad.addColorStop(0.35, col);
+                            grad.addColorStop(1, 'rgba(4, 7, 13, 0)');
+                            ctx.fillStyle = grad;
+                            ctx.beginPath();
+                            ctx.arc(0, 0, p.radius, 0, Math.PI * 2);
+                            ctx.fill();
+
+                            ctx.strokeStyle = col;
+                            ctx.shadowColor = col;
+                            ctx.shadowBlur = 18;
+                            ctx.lineWidth = 3;
+                            ctx.rotate(this.animTime * (idx === 0 ? 3.2 : -3.2));
+                            ctx.setLineDash([16, 10]);
+                            ctx.beginPath();
+                            ctx.arc(0, 0, p.radius - 4, 0, Math.PI * 2);
+                            ctx.stroke();
+                            ctx.restore();
+                        }
+
+                        ctx.save();
+                        ctx.strokeStyle = 'rgba(192, 132, 252, 0.22)';
+                        ctx.setLineDash([10, 14]);
+                        ctx.lineWidth = 2;
+                        ctx.beginPath();
+                        ctx.moveTo(this.boss.portalA.x, this.boss.portalA.y);
+                        ctx.lineTo(this.boss.portalB.x, this.boss.portalB.y);
+                        ctx.stroke();
+                        ctx.restore();
+                    }
+
+                    // B. Muralha de Firewall (Blocos prismáticos quebráveis com Push em vermelho escuro neon)
+                    for (const blk of this.boss.firewallBlocks) {
+                        ctx.save();
+                        ctx.fillStyle = 'rgba(89, 0, 16, 0.72)';
+                        ctx.strokeStyle = CONFIG.COLORS.boss;
+                        ctx.shadowColor = CONFIG.COLORS.bossGlow;
+                        ctx.shadowBlur = 18;
+                        ctx.lineWidth = 2.6;
+
+                        ctx.beginPath();
+                        ctx.roundRect(blk.x, blk.y, blk.width, blk.height, 8);
+                        ctx.fill();
+                        ctx.stroke();
+
+                        ctx.strokeStyle = CONFIG.COLORS.bossCircuit;
+                        ctx.lineWidth = 2;
+                        ctx.beginPath();
+                        ctx.moveTo(blk.x + 6, blk.y + 10);
+                        ctx.lineTo(blk.x + blk.width - 6, blk.y + blk.height - 10);
+                        ctx.moveTo(blk.x + blk.width - 6, blk.y + 10);
+                        ctx.lineTo(blk.x + 6, blk.y + blk.height - 10);
+                        ctx.stroke();
+                        ctx.restore();
+                    }
+
+                    // C. Projeção Astral (Barra holográfica em vermelho escuro neon que viaja até o jogador)
+                    for (const bar of this.boss.astralBars) {
+                        ctx.save();
+                        ctx.strokeStyle = CONFIG.COLORS.boss;
+                        ctx.fillStyle = 'rgba(89, 0, 16, 0.55)';
+                        ctx.shadowColor = CONFIG.COLORS.bossGlow;
+                        ctx.shadowBlur = 22;
+                        ctx.lineWidth = 3;
+
+                        ctx.beginPath();
+                        ctx.roundRect(bar.x, bar.y, bar.width, bar.height, 8);
+                        ctx.fill();
+                        ctx.stroke();
+
+                        const cx = bar.x + bar.width / 2;
+                        const cy = bar.y + bar.height / 2;
+                        ctx.strokeStyle = '#ff6680';
+                        ctx.lineWidth = 2.2;
+                        ctx.beginPath();
+                        ctx.moveTo(cx + 4, cy - 10);
+                        ctx.lineTo(cx - 5, cy);
+                        ctx.lineTo(cx + 4, cy + 10);
+                        ctx.stroke();
+                        ctx.restore();
+                    }
+
+                    // D. Feixe EMP (Telégrafo de mira + Disparo horizontal)
+                    if (this.boss.empBeam) {
+                        const emp = this.boss.empBeam;
+                        ctx.save();
+                        if (emp.state === 'TELEGRAPH') {
+                            const progress = 1 - (emp.timer / emp.maxTimer);
+                            ctx.fillStyle = `rgba(255, 42, 109, ${0.08 + progress * 0.14})`;
+                            ctx.fillRect(0, emp.y, CONFIG.WORLD_WIDTH, emp.height);
+
+                            ctx.strokeStyle = CONFIG.COLORS.orbRed;
+                            ctx.setLineDash([18, 12]);
+                            ctx.lineWidth = 2.2;
+                            ctx.beginPath();
+                            ctx.moveTo(0, emp.y);
+                            ctx.lineTo(CONFIG.WORLD_WIDTH, emp.y);
+                            ctx.moveTo(0, emp.y + emp.height);
+                            ctx.lineTo(CONFIG.WORLD_WIDTH, emp.y + emp.height);
+                            ctx.stroke();
+
+                            ctx.font = '900 18px monospace';
+                            ctx.fillStyle = CONFIG.COLORS.orbRed;
+                            ctx.textAlign = 'center';
+                            ctx.fillText('⚠ ALERTA DE FEIXE EMP — SAIA DA FAIXA! ⚠', CONFIG.WORLD_WIDTH * 0.36, emp.y + emp.height / 2 + 6);
+                        } else if (emp.state === 'FIRE') {
+                            const alpha = Math.max(0, emp.timer / emp.maxTimer);
+                            ctx.globalAlpha = alpha;
+                            ctx.fillStyle = CONFIG.COLORS.orbRed;
+                            ctx.shadowColor = CONFIG.COLORS.orbRed;
+                            ctx.shadowBlur = 30;
+                            ctx.fillRect(0, emp.y, CONFIG.WORLD_WIDTH, emp.height);
+
+                            ctx.fillStyle = '#ffffff';
+                            ctx.fillRect(0, emp.y + emp.height * 0.32, CONFIG.WORLD_WIDTH, emp.height * 0.36);
+                        }
+                        ctx.restore();
+                    }
+                }
+
+                drawActiveHUD(ctx) {
+                    const pItems = [];
+                    if (this.player.cryo > 0)      pItems.push({ label: 'ZONA CRIO',      ratio: this.player.cryo / 10,      color: CONFIG.COLORS.orbBlue });
+                    if (this.player.clone > 0)     pItems.push({ label: 'CLONE ESPELHO',  ratio: this.player.clone / 12,     color: CONFIG.COLORS.orbBlue });
+                    if (this.player.expand > 0)    pItems.push({ label: 'BARRA +50%',     ratio: this.player.expand / 14,    color: CONFIG.COLORS.orbBlue });
+                    if (this.player.superPush > 0) pItems.push({ label: 'SUPER PUSH',     ratio: this.player.superPush / 12, color: CONFIG.COLORS.orbBlue });
+                    if (this.player.laser > 0)     pItems.push({ label: 'BARREIRA LASER', ratio: this.player.laser / 12,     color: CONFIG.COLORS.orbBlue });
+                    if (this.player.magnet > 0)    pItems.push({ label: 'CAMPO MAGNÉTICO',ratio: this.player.magnet / 10,    color: CONFIG.COLORS.orbBlue });
+
+                    if (this.player.web > 0)       pItems.push({ label: 'TEIA (SEM PUSH)',ratio: this.player.web / 7,        color: CONFIG.COLORS.orbRed });
+                    if (this.player.shrink > 0)    pItems.push({ label: 'BARRA 75%',      ratio: this.player.shrink / 9,     color: CONFIG.COLORS.orbRed });
+                    if (this.player.glitch > 0)    pItems.push({ label: 'GLITCH CONTROLE',ratio: this.player.glitch / 5,     color: CONFIG.COLORS.orbRed });
+                    if (this.player.heavy > 0)     pItems.push({ label: 'SOBRECARGA',     ratio: this.player.heavy / 3.5,    color: CONFIG.COLORS.orbRed });
+                    if (this.player.flicker > 0)   pItems.push({ label: 'OSCILAÇÃO',      ratio: this.player.flicker / 6,    color: CONFIG.COLORS.orbRed });
+
+                    this.renderTimerColumn(ctx, 64, 102, pItems, 'left');
+
+                    const aItems = [];
+                    if (this.arena.centerWall > 0)  aItems.push({ label: 'BARREIRA CENTRAL', ratio: this.arena.centerWall / 12,   color: CONFIG.COLORS.orbGold });
+                    if (this.arena.giantBall > 0)   aItems.push({ label: 'BOLA GIGANTE',     ratio: this.arena.giantBall / 10,    color: CONFIG.COLORS.orbGold });
+                    if (this.arena.microBall > 0)   aItems.push({ label: 'BOLA MICRO',       ratio: this.arena.microBall / 9,     color: CONFIG.COLORS.orbGold });
+                    if (this.arena.vortex > 0)      aItems.push({ label: 'VÓRTICE GRAV.',    ratio: this.arena.vortex / 11,       color: CONFIG.COLORS.orbGold });
+                    if (this.boss.portalsTimer > 0) aItems.push({ label: 'PORTAIS DE DOBRA', ratio: this.boss.portalsTimer / 11,  color: CONFIG.COLORS.bossPurple });
+
+                    this.renderTimerColumn(ctx, CONFIG.WORLD_WIDTH / 2 - 95, 58, aItems, 'center');
+
+                    const aiItems = [];
+                    if (this.ai.coreArmor)     aiItems.push({ label: 'BLINDAGEM NÚCLEO', ratio: 1,                     color: CONFIG.COLORS.orbGold });
+                    if (this.ai.cryo > 0)      aiItems.push({ label: 'ZONA CRIO',        ratio: this.ai.cryo / 10,      color: CONFIG.COLORS.orbBlue });
+                    if (this.ai.clone > 0)     aiItems.push({ label: 'CLONE ESPELHO',    ratio: this.ai.clone / 12,     color: CONFIG.COLORS.orbBlue });
+                    if (this.ai.expand > 0)    aiItems.push({ label: 'BARRA +50%',       ratio: this.ai.expand / 14,    color: CONFIG.COLORS.orbBlue });
+                    if (this.ai.superPush > 0) aiItems.push({ label: 'SUPER PUSH',       ratio: this.ai.superPush / 12, color: CONFIG.COLORS.orbBlue });
+                    if (this.ai.laser > 0)     aiItems.push({ label: 'BARREIRA LASER',   ratio: this.ai.laser / 12,     color: CONFIG.COLORS.orbBlue });
+                    if (this.ai.magnet > 0)    aiItems.push({ label: 'CAMPO MAGNÉTICO',  ratio: this.ai.magnet / 10,    color: CONFIG.COLORS.orbBlue });
+
+                    if (this.ai.web > 0)       aiItems.push({ label: 'TEIA (SEM PUSH)',  ratio: this.ai.web / 7,        color: CONFIG.COLORS.orbRed });
+                    if (this.ai.shrink > 0)    aiItems.push({ label: 'BARRA 75%',        ratio: this.ai.shrink / 9,     color: CONFIG.COLORS.orbRed });
+                    if (this.ai.glitch > 0)    aiItems.push({ label: 'GLITCH CONTROLE',  ratio: this.ai.glitch / 5,     color: CONFIG.COLORS.orbRed });
+                    if (this.ai.heavy > 0)     aiItems.push({ label: 'SOBRECARGA',       ratio: this.ai.heavy / 3.5,    color: CONFIG.COLORS.orbRed });
+                    if (this.ai.flicker > 0)   aiItems.push({ label: 'OSCILAÇÃO',        ratio: this.ai.flicker / 6,    color: CONFIG.COLORS.orbRed });
+
+                    this.renderTimerColumn(ctx, CONFIG.WORLD_WIDTH - 64 - 190, 102, aiItems, 'right');
+                }
+
+                renderTimerColumn(ctx, x, startY, items, align) {
+                    if (items.length === 0) return;
+                    const w = 190;
+                    const h = 23;
+                    let y = startY;
+
+                    for (const item of items) {
+                        ctx.save();
+                        ctx.fillStyle = 'rgba(4, 10, 22, 0.88)';
+                        ctx.strokeStyle = item.color;
+                        ctx.lineWidth = 1.4;
+                        ctx.fillRect(x, y, w, h);
+                        ctx.strokeRect(x, y, w, h);
+
+                        ctx.fillStyle = item.color;
+                        ctx.globalAlpha = 0.28;
+                        const fillW = (w - 4) * Math.max(0, Math.min(1, item.ratio));
+                        const fillX = align === 'right' ? (x + w - 2 - fillW) : (x + 2);
+                        ctx.fillRect(fillX, y + 2, fillW, h - 4);
+
+                        ctx.globalAlpha = 1;
+                        ctx.font = '800 11.5px monospace';
+                        ctx.fillStyle = '#ffffff';
+                        ctx.textBaseline = 'middle';
+                        if (align === 'right') {
+                            ctx.textAlign = 'right';
+                            ctx.fillText(item.label, x + w - 8, y + h / 2 + 1);
+                        } else if (align === 'center') {
+                            ctx.textAlign = 'center';
+                            ctx.fillText(item.label, x + w / 2, y + h / 2 + 1);
+                        } else {
+                            ctx.textAlign = 'left';
+                            ctx.fillText(item.label, x + 8, y + h / 2 + 1);
+                        }
+                        ctx.restore();
+                        y += 28;
+                    }
+                }
+            }
+
+            /* ========================================================================
+               6. OrbSystem: Orbes Azuis, Vermelho/Magenta e Dourado/Âmbar + Ícones
+               ======================================================================== */
+            class OrbSystem {
+                constructor() {
+                    this.BLUE_ORBS = [
+                        { id: 'cryo',      category: 'blue', name: 'ZONA CRIOGÊNICA', duration: 10 },
+                        { id: 'clone',     category: 'blue', name: 'CLONE ESPELHO',   duration: 12 },
+                        { id: 'expand',    category: 'blue', name: 'BARRA EXPANDIDA', duration: 14 },
+                        { id: 'superPush', category: 'blue', name: 'SUPER PUSH',      duration: 12 },
+                        { id: 'laser',     category: 'blue', name: 'BARREIRA LASER',  duration: 12 },
+                        { id: 'magnet',    category: 'blue', name: 'CAMPO MAGNÉTICO', duration: 10 }
+                    ];
+
+                    this.RED_ORBS = [
+                        { id: 'web',     category: 'red', name: 'TEIA CIBERNÉTICA',    duration: 7 },
+                        { id: 'shrink',  category: 'red', name: 'BARRA REDUZIDA 75%',  duration: 9 },
+                        { id: 'glitch',  category: 'red', name: 'GLITCH DE CONTROLES', duration: 5 },
+                        { id: 'heavy',   category: 'red', name: 'SOBRECARGA PESADA',   duration: 3.5 },
+                        { id: 'flicker', category: 'red', name: 'RAQUETE OSCILANTE',   duration: 6 }
+                    ];
+
+                    this.GOLD_ORBS = [
+                        { id: 'centerWall', category: 'gold', name: 'BARREIRA MÓVEL CENTRAL', duration: 12 },
+                        { id: 'giantBall',  category: 'gold', name: 'BOLA GIGANTE',           duration: 10 },
+                        { id: 'microBall',  category: 'gold', name: 'BOLA MICRO',             duration: 9 },
+                        { id: 'vortex',     category: 'gold', name: 'VÓRTICE GRAVITACIONAL',  duration: 11 },
+                        { id: 'multiball',  category: 'gold', name: 'MULTIBALL x2',           duration: 0 }
+                    ];
+
+                    this.orbs = [];
+                    this.orbMaxLife = 10.0;
+                    this.spawnTimer = 2.6;
+                }
+
+                reset() {
+                    this.orbs = [];
+                    this.spawnTimer = 2.5;
+                }
+
+                getCategoryColor(category) {
+                    if (category === 'red') return CONFIG.COLORS.orbRed;
+                    if (category === 'gold') return CONFIG.COLORS.orbGold;
+                    return CONFIG.COLORS.orbBlue;
+                }
+
+                update(dt, stageConfig, particles) {
+                    for (let i = this.orbs.length - 1; i >= 0; i--) {
+                        const orb = this.orbs[i];
+                        orb.pulse += dt * 4.2;
+                        orb.floatOffset = Math.sin(orb.pulse * 0.7) * 8;
+                        orb.life -= dt;
+
+                        if (orb.passRipple > 0) {
+                            orb.passRipple = Math.max(0, orb.passRipple - dt * 2.5);
+                        }
+
+                        if (orb.life <= 0) {
+                            const col = this.getCategoryColor(orb.category);
+                            if (particles) {
+                                particles.emitSparks(orb.x, orb.y + orb.floatOffset, col, 14, 0, 0.75);
+                            }
+                            this.orbs.splice(i, 1);
+                        }
+                    }
+
+                    if (!stageConfig.powerupsEnabled) return;
+
+                    const maxOrbs = stageConfig.chaosMode ? 3 : 2;
+                    const interval = stageConfig.chaosMode ? 4.4 : 6.0;
+
+                    if (this.orbs.length < maxOrbs) {
+                        this.spawnTimer -= dt;
+                        if (this.spawnTimer <= 0) {
+                            this.spawnOrb(stageConfig);
+                            this.spawnTimer = interval;
+                        }
+                    }
+                }
+
+                spawnOrb(stageConfig) {
+                    let pool;
+                    if (!stageConfig.chaosMode) {
+                        // Fase 3 e Fase 5 (Boss): apenas Power-ups Azuis
+                        pool = this.BLUE_ORBS;
+                    } else {
+                        // Fase 4 / Modo Livre IA: mix equilibrado entre Azuis, Vermelhos e Dourados
+                        const roll = Math.random();
+                        if (roll < 0.38) pool = this.BLUE_ORBS;
+                        else if (roll < 0.70) pool = this.RED_ORBS;
+                        else pool = this.GOLD_ORBS;
+                    }
+
+                    const spec = pool[Math.floor(Math.random() * pool.length)];
+
+                    const minX = CONFIG.WORLD_WIDTH * 0.28;
+                    const maxX = CONFIG.WORLD_WIDTH * 0.68;
+                    const marginY = 135;
+
+                    let x = minX + Math.random() * (maxX - minX);
+                    if (Math.abs(x - CONFIG.WORLD_WIDTH / 2) < 55) {
+                        x += x < CONFIG.WORLD_WIDTH / 2 ? -65 : 65;
+                    }
+                    let y = marginY + Math.random() * (CONFIG.WORLD_HEIGHT - marginY * 2);
+
+                    for (const other of this.orbs) {
+                        if (Math.hypot(x - other.x, y - other.y) < 125) {
+                            y = y > CONFIG.WORLD_HEIGHT / 2 ? y - 160 : y + 160;
+                        }
+                    }
+
+                    this.orbs.push({
+                        type: spec.id,
+                        category: spec.category,
+                        name: spec.name,
+                        duration: spec.duration,
+                        life: this.orbMaxLife,
+                        maxLife: this.orbMaxLife,
+                        x,
+                        y,
+                        radius: 34,
+                        pulse: Math.random() * Math.PI * 2,
+                        floatOffset: 0,
+                        passRipple: 0
+                    });
+                }
+
+                checkBallCollection(ball, arenaEffects, audio, particles, stageConfig) {
+                    for (let i = this.orbs.length - 1; i >= 0; i--) {
+                        const orb = this.orbs[i];
+                        const orbY = orb.y + orb.floatOffset;
+                        const dist = Math.hypot(ball.x - orb.x, ball.y - orbY);
+
+                        if (dist <= ball.radius + orb.radius) {
+                            if (orb.category === 'blue') {
+                                const canCollectBlue = ball.lastHitter === 'player' ||
+                                    (stageConfig.aiCanBlueOrbs && ball.lastHitter === 'ai');
+
+                                if (canCollectBlue) {
+                                    arenaEffects.applyOrbEffect(orb, ball, audio, particles);
+                                    this.orbs.splice(i, 1);
+                                } else if (orb.passRipple <= 0.1) {
+                                    orb.passRipple = 1.0;
+                                }
+                            } else if (orb.category === 'red') {
+                                if (ball.lastHitter === 'player' || ball.lastHitter === 'ai') {
+                                    arenaEffects.applyOrbEffect(orb, ball, audio, particles);
+                                    this.orbs.splice(i, 1);
+                                } else if (orb.passRipple <= 0.1) {
+                                    orb.passRipple = 1.0;
+                                }
+                            } else if (orb.category === 'gold') {
+                                arenaEffects.applyOrbEffect(orb, ball, audio, particles);
+                                this.orbs.splice(i, 1);
+                            }
+                        }
+                    }
+                }
+
+                drawOrbs(ctx) {
+                    for (const orb of this.orbs) {
+                        const cy = orb.y + orb.floatOffset;
+                        const pulseScale = 1 + Math.sin(orb.pulse) * 0.05;
+                        const lifeRatio = Math.max(0, orb.life / orb.maxLife);
+                        const color = this.getCategoryColor(orb.category);
+
+                        const isExpiring = orb.life <= 2.5;
+                        const blinkAlpha = isExpiring
+                            ? (Math.sin(orb.life * 24) > 0 ? 1.0 : 0.22)
+                            : 1.0;
+
+                        ctx.save();
+                        ctx.translate(orb.x, cy);
+                        ctx.globalAlpha = blinkAlpha;
+
+                        if (orb.passRipple > 0) {
+                            ctx.save();
+                            ctx.strokeStyle = 'rgba(148, 163, 184, 0.5)';
+                            ctx.globalAlpha = orb.passRipple * blinkAlpha;
+                            ctx.lineWidth = 2;
+                            ctx.beginPath();
+                            ctx.arc(0, 0, orb.radius + (1 - orb.passRipple) * 28, 0, Math.PI * 2);
+                            ctx.stroke();
+                            ctx.restore();
+                        }
+
+                        ctx.strokeStyle = color;
+                        ctx.globalAlpha = 0.24 * blinkAlpha;
+                        ctx.lineWidth = 2;
+                        ctx.beginPath();
+                        ctx.arc(0, 0, orb.radius * pulseScale, 0, Math.PI * 2);
+                        ctx.stroke();
+
+                        ctx.globalAlpha = blinkAlpha;
+                        ctx.strokeStyle = color;
+                        ctx.lineWidth = 3.2;
+                        ctx.lineCap = 'round';
+                        ctx.shadowColor = color;
+                        ctx.shadowBlur = 18;
+                        ctx.beginPath();
+                        ctx.arc(
+                            0,
+                            0,
+                            orb.radius * pulseScale,
+                            -Math.PI / 2,
+                            -Math.PI / 2 + Math.PI * 2 * lifeRatio
+                        );
+                        ctx.stroke();
+
+                        const bgGrad = ctx.createRadialGradient(0, 0, 4, 0, 0, orb.radius);
+                        if (orb.category === 'red') {
+                            bgGrad.addColorStop(0, 'rgba(255, 42, 109, 0.34)');
+                            bgGrad.addColorStop(1, 'rgba(190, 18, 60, 0.14)');
+                        } else if (orb.category === 'gold') {
+                            bgGrad.addColorStop(0, 'rgba(255, 204, 0, 0.34)');
+                            bgGrad.addColorStop(1, 'rgba(217, 119, 6, 0.14)');
+                        } else {
+                            bgGrad.addColorStop(0, 'rgba(0, 243, 255, 0.30)');
+                            bgGrad.addColorStop(1, 'rgba(2, 132, 199, 0.12)');
+                        }
+                        ctx.fillStyle = bgGrad;
+                        ctx.beginPath();
+                        ctx.arc(0, 0, orb.radius - 2, 0, Math.PI * 2);
+                        ctx.fill();
+
+                        this.drawVectorIcon(ctx, orb.type, color);
+                        ctx.restore();
+                    }
+                }
+
+                drawVectorIcon(ctx, type, color) {
+                    ctx.save();
+                    ctx.strokeStyle = '#ffffff';
+                    ctx.fillStyle = '#ffffff';
+                    ctx.lineWidth = 2.3;
+                    ctx.lineCap = 'round';
+                    ctx.lineJoin = 'round';
+                    ctx.shadowColor = color;
+                    ctx.shadowBlur = 10;
+
+                    /* --- 6 POWER-UPS AZUIS --- */
+                    if (type === 'cryo') {
+                        for (let i = 0; i < 6; i++) {
+                            ctx.rotate(Math.PI / 3);
+                            ctx.beginPath();
+                            ctx.moveTo(0, 0);
+                            ctx.lineTo(0, -17);
+                            ctx.moveTo(-4, -11);
+                            ctx.lineTo(0, -15);
+                            ctx.lineTo(4, -11);
+                            ctx.stroke();
+                        }
+                    } else if (type === 'clone') {
+                        ctx.fillRect(-13, -15, 8, 30);
+                        ctx.setLineDash([4, 3]);
+                        ctx.strokeRect(5, -15, 8, 30);
+                    } else if (type === 'expand') {
+                        ctx.strokeRect(-14, -16, 10, 32);
+                        for (let y = -10; y <= 10; y += 5) {
+                            ctx.beginPath();
+                            ctx.moveTo(-14, y);
+                            ctx.lineTo(y === 0 ? -7 : -10, y);
+                            ctx.stroke();
+                        }
+                        ctx.lineWidth = 2.8;
+                        ctx.beginPath();
+                        ctx.moveTo(8, -6);
+                        ctx.lineTo(8, 6);
+                        ctx.moveTo(2, 0);
+                        ctx.lineTo(14, 0);
+                        ctx.stroke();
+                    } else if (type === 'superPush') {
+                        // Halter geométrico minimalista em contorno
+                        ctx.strokeStyle = CONFIG.COLORS.orbBlue;
+                        ctx.lineWidth = 1.9;
+                        ctx.lineJoin = 'miter';
+                        ctx.strokeRect(-7, -2, 14, 4);
+                        ctx.strokeRect(-11.5, -10.5, 4.5, 21);
+                        ctx.strokeRect(-15.5, -7.5, 4, 15);
+                        ctx.strokeRect(-18.5, -2.5, 3, 5);
+                        ctx.strokeRect(7, -10.5, 4.5, 21);
+                        ctx.strokeRect(11.5, -7.5, 4, 15);
+                        ctx.strokeRect(15.5, -2.5, 3, 5);
+                    } else if (type === 'laser') {
+                        ctx.fillRect(-13, -17, 8, 5);
+                        ctx.fillRect(-13, 12, 8, 5);
+                        ctx.beginPath();
+                        ctx.moveTo(-9, -12);
+                        ctx.lineTo(-9, 12);
+                        ctx.stroke();
+                        ctx.beginPath();
+                        ctx.moveTo(10, -10);
+                        ctx.lineTo(-3, 0);
+                        ctx.lineTo(10, 10);
+                        ctx.stroke();
+                    } else if (type === 'magnet') {
+                        ctx.lineWidth = 3;
+                        ctx.beginPath();
+                        ctx.moveTo(-9, -12);
+                        ctx.lineTo(-9, 3);
+                        ctx.arc(0, 3, 9, Math.PI, 0, true);
+                        ctx.lineTo(9, -12);
+                        ctx.stroke();
+                        ctx.fillRect(-11.5, -15, 5, 4);
+                        ctx.fillRect(6.5, -15, 5, 4);
+
+                    /* --- 5 POWER-DOWNS VERMELHOS --- */
+                    } else if (type === 'web') {
+                        for (let r = 7; r <= 15; r += 8) {
+                            ctx.beginPath();
+                            for (let i = 0; i < 6; i++) {
+                                const ang = (Math.PI / 3) * i;
+                                const px = Math.cos(ang) * r;
+                                const py = Math.sin(ang) * r;
+                                if (i === 0) ctx.moveTo(px, py);
+                                else ctx.lineTo(px, py);
+                            }
+                            ctx.closePath();
+                            ctx.stroke();
+                        }
+                        for (let i = 0; i < 6; i++) {
+                            const ang = (Math.PI / 3) * i;
+                            ctx.beginPath();
+                            ctx.moveTo(0, 0);
+                            ctx.lineTo(Math.cos(ang) * 17, Math.sin(ang) * 17);
+                            ctx.stroke();
+                        }
+                    } else if (type === 'shrink') {
+                        ctx.strokeRect(-14, -16, 10, 32);
+                        for (let y = -10; y <= 10; y += 5) {
+                            ctx.beginPath();
+                            ctx.moveTo(-14, y);
+                            ctx.lineTo(y === 0 ? -7 : -10, y);
+                            ctx.stroke();
+                        }
+                        ctx.lineWidth = 3;
+                        ctx.beginPath();
+                        ctx.moveTo(2, 0);
+                        ctx.lineTo(14, 0);
+                        ctx.stroke();
+                    } else if (type === 'glitch') {
+                        ctx.beginPath();
+                        ctx.moveTo(-6, 12);
+                        ctx.lineTo(-6, -12);
+                        ctx.moveTo(-11, -7);
+                        ctx.lineTo(-6, -12);
+                        ctx.lineTo(-1, -7);
+
+                        ctx.moveTo(6, -12);
+                        ctx.lineTo(6, 12);
+                        ctx.moveTo(1, 7);
+                        ctx.lineTo(6, 12);
+                        ctx.lineTo(11, 7);
+                        ctx.stroke();
+                    } else if (type === 'heavy') {
+                        ctx.beginPath();
+                        ctx.arc(0, -11, 4, 0, Math.PI * 2);
+                        ctx.stroke();
+                        ctx.beginPath();
+                        ctx.moveTo(-9, -6);
+                        ctx.lineTo(9, -6);
+                        ctx.lineTo(13, 12);
+                        ctx.lineTo(-13, 12);
+                        ctx.closePath();
+                        ctx.stroke();
+                    } else if (type === 'flicker') {
+                        ctx.fillRect(-4, -16, 8, 7);
+                        ctx.strokeRect(-4, -4, 8, 8);
+                        ctx.fillRect(-4, 9, 8, 7);
+
+                    /* --- 5 FENÔMENOS NEUTROS DOURADOS --- */
+                    } else if (type === 'centerWall') {
+                        ctx.fillRect(-3, -15, 6, 30);
+                        ctx.beginPath();
+                        ctx.moveTo(-12, -9);
+                        ctx.lineTo(-9, -13);
+                        ctx.lineTo(-6, -9);
+                        ctx.moveTo(6, 9);
+                        ctx.lineTo(9, 13);
+                        ctx.lineTo(12, 9);
+                        ctx.stroke();
+                    } else if (type === 'giantBall') {
+                        ctx.beginPath();
+                        ctx.arc(0, 0, 11, 0, Math.PI * 2);
+                        ctx.stroke();
+                        ctx.beginPath();
+                        ctx.moveTo(-13, -13); ctx.lineTo(-17, -17);
+                        ctx.moveTo(13, -13);  ctx.lineTo(17, -17);
+                        ctx.moveTo(-13, 13);  ctx.lineTo(-17, 17);
+                        ctx.moveTo(13, 13);   ctx.lineTo(17, 17);
+                        ctx.stroke();
+                    } else if (type === 'microBall') {
+                        ctx.beginPath();
+                        ctx.arc(0, 0, 5, 0, Math.PI * 2);
+                        ctx.fill();
+                        ctx.beginPath();
+                        ctx.moveTo(-16, -16); ctx.lineTo(-9, -9);
+                        ctx.moveTo(16, -16);  ctx.lineTo(9, -9);
+                        ctx.moveTo(-16, 16);  ctx.lineTo(-9, 9);
+                        ctx.moveTo(16, 16);   ctx.lineTo(9, 9);
+                        ctx.stroke();
+                    } else if (type === 'vortex') {
+                        ctx.beginPath();
+                        for (let a = 0; a < Math.PI * 4.2; a += 0.25) {
+                            const r = (a / (Math.PI * 4.2)) * 16;
+                            const vx = Math.cos(a) * r;
+                            const vy = Math.sin(a) * r;
+                            if (a === 0) ctx.moveTo(vx, vy);
+                            else ctx.lineTo(vx, vy);
+                        }
+                        ctx.stroke();
+                    } else if (type === 'multiball') {
+                        ctx.beginPath();
+                        ctx.arc(-5, -3, 8, 0, Math.PI * 2);
+                        ctx.stroke();
+                        ctx.beginPath();
+                        ctx.arc(6, 4, 8, 0, Math.PI * 2);
+                        ctx.stroke();
+                    }
+
+                    ctx.restore();
+                }
+            }
+
+            /* ========================================================================
+               7. GameEngine: Motor Principal, Fases 1 a 5 (Boss), Física & UI
+               ======================================================================== */
+            class GameEngine {
+                constructor() {
+                    this.canvas = document.getElementById('game-canvas');
+                    this.ctx = this.canvas.getContext('2d');
+
+                    this.audio = new AudioFX();
+                    this.particles = new ParticleSystem();
+                    this.effects = new ArenaEffects();
+                    this.orbs = new OrbSystem();
+                    this.p1 = new Paddle('left', CONFIG.COLORS.p1);
+                    this.p2 = new Paddle('right', CONFIG.COLORS.p2);
+                    this.balls = [new Ball()];
+
+                    this.STAGES = {
+                        1: {
+                            number: 1,
+                            title: 'FASE 1 — INICIAÇÃO',
+                            subtitle: 'APENAS VOCÊ DOMINA O PUSH',
+                            aiCanPush: false,
+                            powerupsEnabled: false,
+                            chaosMode: false,
+                            aiCanBlueOrbs: false,
+                            isBoss: false,
+                            aiProfile: { maxSpeed: 640, reactionDelay: 0.13, errorMargin: 38, pushChance: 0 }
+                        },
+                        2: {
+                            number: 2,
+                            title: 'FASE 2 — CONTRA-ATAQUE',
+                            subtitle: 'ALERTA: IA DESBLOQUEOU O PUSH',
+                            aiCanPush: true,
+                            powerupsEnabled: false,
+                            chaosMode: false,
+                            aiCanBlueOrbs: false,
+                            isBoss: false,
+                            aiProfile: { maxSpeed: 740, reactionDelay: 0.09, errorMargin: 24, pushChance: 0.42 }
+                        },
+                        3: {
+                            number: 3,
+                            title: 'FASE 3 — SOBRECARGA',
+                            subtitle: 'ORBES AZUIS ATIVOS — ACERTE COM SUA BOLA',
+                            aiCanPush: true,
+                            powerupsEnabled: true,
+                            chaosMode: false,
+                            aiCanBlueOrbs: false,
+                            isBoss: false,
+                            aiProfile: { maxSpeed: 810, reactionDelay: 0.07, errorMargin: 16, pushChance: 0.55 }
+                        },
+                        4: {
+                            number: 4,
+                            title: 'FASE 4 — CAOS TOTAL',
+                            subtitle: 'TODOS OS PODERES LIBERADOS PARA VOCÊ E PARA A IA!',
+                            aiCanPush: true,
+                            powerupsEnabled: true,
+                            chaosMode: true,
+                            aiCanBlueOrbs: true,
+                            isBoss: false,
+                            aiProfile: { maxSpeed: 840, reactionDelay: 0.065, errorMargin: 15, pushChance: 0.58 }
+                        },
+                        5: {
+                            number: 5,
+                            title: 'FASE 5 — BOSS: NÚCLEO OVERLORD',
+                            subtitle: 'ORBES AZUIS EXCLUSIVOS P1 · CUIDADO COM OS PODERES DO CHEFE!',
+                            aiCanPush: true,
+                            powerupsEnabled: true,
+                            chaosMode: false,
+                            aiCanBlueOrbs: false,
+                            isBoss: true,
+                            aiProfile: { maxSpeed: 880, reactionDelay: 0.055, errorMargin: 12, pushChance: 0.65 }
+                        }
+                    };
+
+                    this.state = {
+                        screen: 'MENU',     // 'MENU' | 'SERVE' | 'PLAYING' | 'PAUSED' | 'GAMEOVER'
+                        previousScreen: 'PLAYING',
+                        mode: '1P',         // '1P' | 'FREE_AI' | '2P'
+                        currentStage: 1,
+                        introBannerTimer: 0,
+                        scoreP1: 0,
+                        scoreP2: 0,
+                        rally: 0,
+                        serveTimer: 0,
+                        serveDir: 1,
+                        hitStopTimer: 0,
+                        shakeTimer: 0,
+                        shakeIntensity: 0,
+                        keys: {},
+                        pointers: new Map(),
+                        mouseY: null,
+                        mouseActive: false
+                    };
+
+                    this.aiBrain = {
+                        timer: 0,
+                        targetY: CONFIG.WORLD_HEIGHT / 2,
+                        abilityTimer: 4.5,
+                        lastAbility: null
+                    };
+
+                    this.lastTime = 0;
+                    this.bindEvents();
+                    this.resizeCanvas();
+                }
+
+                getActiveStageConfig() {
+                    if (this.state.mode === '1P') {
+                        return this.STAGES[this.state.currentStage] || this.STAGES[1];
+                    }
+                    if (this.state.mode === 'FREE_AI') {
+                        return {
+                            number: 0,
+                            title: 'MODO LIVRE // IA CAOS',
+                            subtitle: 'TODOS OS ORBES ATIVOS PARA AMBOS',
+                            aiCanPush: true,
+                            powerupsEnabled: true,
+                            chaosMode: true,
+                            aiCanBlueOrbs: true,
+                            isBoss: false,
+                            aiProfile: { maxSpeed: 800, reactionDelay: 0.075, errorMargin: 18, pushChance: 0.52 }
+                        };
+                    }
+                    return {
+                        number: 0,
+                        title: 'MODO LIVRE // 1v1 LOCAL',
+                        subtitle: 'DUELO DIRETO NA ARENA',
+                        aiCanPush: true,
+                        powerupsEnabled: true,
+                        chaosMode: true,
+                        aiCanBlueOrbs: true,
+                        isBoss: false,
+                        aiProfile: { maxSpeed: 800, reactionDelay: 0.08, errorMargin: 18, pushChance: 0.5 }
+                    };
+                }
+
+                resizeCanvas() {
+                    const wrapper = document.getElementById('arena-wrapper');
+                    if (!wrapper) return;
+                    const rect = wrapper.getBoundingClientRect();
+                    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+                    this.canvas.width = Math.max(1, Math.floor(rect.width * dpr));
+                    this.canvas.height = Math.max(1, Math.floor(rect.height * dpr));
+                }
+
+                bindEvents() {
+                    window.addEventListener('resize', () => this.resizeCanvas());
+
+                    window.addEventListener('keydown', (e) => {
+                        this.state.keys[e.code] = true;
+
+                        if (['Space', 'ArrowUp', 'ArrowDown', 'Enter'].includes(e.code)) {
+                            if (this.state.screen !== 'MENU') e.preventDefault();
+                        }
+
+                        if (e.code === 'KeyP' || e.code === 'Escape') {
+                            if (this.state.screen === 'PLAYING' || this.state.screen === 'SERVE') {
+                                this.pauseGame();
+                            } else if (this.state.screen === 'PAUSED') {
+                                this.resumeGame();
+                            }
+                            return;
+                        }
+
+                        if (e.code === 'KeyM') {
+                            this.toggleMuteUI();
+                            return;
+                        }
+
+                        if (e.code === 'Enter' && this.state.screen === 'GAMEOVER') {
+                            const nextBtn = document.getElementById('btn-next-action');
+                            if (nextBtn) nextBtn.click();
+                            return;
+                        }
+
+                        if (this.state.screen === 'PLAYING' || this.state.screen === 'SERVE') {
+                            if (e.code === 'Space') {
+                                this.p1.triggerPush(this.audio, this.particles);
+                            }
+                            if (e.code === 'Enter' && this.state.mode === '2P') {
+                                this.p2.triggerPush(this.audio, this.particles);
+                            }
+                        }
+                    });
+
+                    window.addEventListener('keyup', (e) => {
+                        this.state.keys[e.code] = false;
+                    });
+
+                    // Controles Touch & Mouse (Mover na Arena + Clique/Botões PUSH)
+                    const toWorldCoords = (clientX, clientY) => {
+                        const rect = this.canvas.getBoundingClientRect();
+                        return {
+                            x: ((clientX - rect.left) / rect.width) * CONFIG.WORLD_WIDTH,
+                            y: ((clientY - rect.top) / rect.height) * CONFIG.WORLD_HEIGHT
+                        };
+                    };
+
+                    this.canvas.addEventListener('pointerdown', (e) => {
+                        const pos = toWorldCoords(e.clientX, e.clientY);
+                        if (e.pointerType === 'mouse') {
+                            this.state.mouseY = pos.y;
+                            this.state.mouseActive = true;
+                            if (this.state.screen === 'PLAYING' || this.state.screen === 'SERVE') {
+                                this.p1.triggerPush(this.audio, this.particles);
+                            }
+                            return;
+                        }
+                        this.state.pointers.set(e.pointerId, pos);
+                    });
+
+                    this.canvas.addEventListener('pointermove', (e) => {
+                        const pos = toWorldCoords(e.clientX, e.clientY);
+                        if (e.pointerType === 'mouse') {
+                            this.state.mouseY = pos.y;
+                            this.state.mouseActive = true;
+                            return;
+                        }
+                        if (!this.state.pointers.has(e.pointerId)) return;
+                        this.state.pointers.set(e.pointerId, pos);
+                    });
+
+                    const removePointer = (e) => {
+                        if (e.pointerType !== 'mouse') {
+                            this.state.pointers.delete(e.pointerId);
+                        }
+                    };
+                    this.canvas.addEventListener('pointerup', removePointer);
+                    this.canvas.addEventListener('pointercancel', removePointer);
+
+                    document.getElementById('btn-touch-push-p1').addEventListener('pointerdown', (e) => {
+                        e.stopPropagation();
+                        this.audio.init();
+                        if (this.state.screen === 'PLAYING' || this.state.screen === 'SERVE') {
+                            this.p1.triggerPush(this.audio, this.particles);
+                        }
+                    });
+
+                    document.getElementById('btn-touch-push-p2').addEventListener('pointerdown', (e) => {
+                        e.stopPropagation();
+                        this.audio.init();
+                        if ((this.state.screen === 'PLAYING' || this.state.screen === 'SERVE') && this.state.mode === '2P') {
+                            this.p2.triggerPush(this.audio, this.particles);
+                        }
+                    });
+
+                    // Botões de Interface
+                    document.getElementById('btn-start-campaign').addEventListener('click', () => {
+                        this.startMatch('1P', 1);
+                    });
+
+                    document.querySelectorAll('.stage-pill-btn').forEach((btn) => {
+                        btn.addEventListener('click', () => {
+                            const stageNum = parseInt(btn.getAttribute('data-stage'), 10) || 1;
+                            this.startMatch('1P', stageNum);
+                        });
+                    });
+
+                    document.getElementById('btn-free-ai').addEventListener('click', () => {
+                        this.startMatch('FREE_AI', 0);
+                    });
+
+                    document.getElementById('btn-free-2p').addEventListener('click', () => {
+                        this.startMatch('2P', 0);
+                    });
+
+                    document.getElementById('btn-mute').addEventListener('click', () => {
+                        this.audio.init();
+                        this.toggleMuteUI();
+                    });
+
+                    document.getElementById('btn-pause').addEventListener('click', () => {
+                        if (this.state.screen === 'PLAYING' || this.state.screen === 'SERVE') {
+                            this.pauseGame();
+                        } else if (this.state.screen === 'PAUSED') {
+                            this.resumeGame();
+                        }
+                    });
+
+                    document.getElementById('btn-menu-top').addEventListener('click', () => this.showMenu());
+                    document.getElementById('btn-resume').addEventListener('click', () => this.resumeGame());
+                    document.getElementById('btn-restart-pause').addEventListener('click', () => {
+                        this.startMatch(this.state.mode, this.state.currentStage);
+                    });
+                    document.getElementById('btn-menu-pause').addEventListener('click', () => this.showMenu());
+                    document.getElementById('btn-menu-gameover').addEventListener('click', () => this.showMenu());
+                }
+
+                toggleMuteUI() {
+                    const isMuted = this.audio.toggleMute();
+                    document.getElementById('mute-icon').textContent = isMuted ? '🔇' : '🔊';
+                    document.getElementById('mute-label').textContent = isMuted ? 'MUDO' : 'SOM';
+                }
+
+                startMatch(mode, stageNum = 1) {
+                    this.audio.init();
+                    this.state.mode = mode;
+                    this.state.currentStage = stageNum;
+                    this.state.scoreP1 = 0;
+                    this.state.scoreP2 = 0;
+                    this.state.rally = 0;
+                    this.state.hitStopTimer = 0;
+                    this.state.shakeTimer = 0;
+                    this.state.introBannerTimer = 2.8;
+
+                    const stageCfg = this.getActiveStageConfig();
+
+                    this.p1.reset(false);
+                    this.p2.reset(stageCfg.isBoss);
+                    this.effects.reset();
+                    this.orbs.reset();
+                    this.particles.clear();
+
+                    this.aiBrain = {
+                        timer: 0,
+                        targetY: CONFIG.WORLD_HEIGHT / 2,
+                        abilityTimer: 4.2,
+                        lastAbility: null
+                    };
+
+                    const zoneP1 = document.getElementById('touch-zone-p1');
+                    const zoneP2 = document.getElementById('touch-zone-p2');
+                    zoneP1.classList.add('active-mode');
+                    if (mode === '2P') zoneP2.classList.add('active-mode');
+                    else zoneP2.classList.remove('active-mode');
+
+                    this.prepareServe(Math.random() < 0.5 ? 1 : -1);
+                    this.hideAllOverlays();
+                }
+
+                prepareServe(directionX) {
+                    this.state.screen = 'SERVE';
+                    this.state.serveDir = directionX;
+                    this.state.serveTimer = CONFIG.SERVE_DELAY;
+                    this.state.rally = 0;
+
+                    this.effects.boss.astralBars = [];
+                    this.effects.boss.empBeam = null;
+
+                    const mainBall = new Ball();
+                    this.balls = [mainBall];
+                }
+
+                pauseGame() {
+                    this.state.previousScreen = this.state.screen;
+                    this.state.screen = 'PAUSED';
+                    document.getElementById('overlay-pause').classList.remove('hidden');
+                }
+
+                resumeGame() {
+                    this.state.screen = this.state.previousScreen || 'PLAYING';
+                    this.hideAllOverlays();
+                }
+
+                showMenu() {
+                    this.state.screen = 'MENU';
+                    document.getElementById('touch-zone-p1').classList.remove('active-mode');
+                    document.getElementById('touch-zone-p2').classList.remove('active-mode');
+                    this.hideAllOverlays();
+                    document.getElementById('overlay-menu').classList.remove('hidden');
+                }
+
+                hideAllOverlays() {
+                    document.getElementById('overlay-menu').classList.add('hidden');
+                    document.getElementById('overlay-pause').classList.add('hidden');
+                    document.getElementById('overlay-gameover').classList.add('hidden');
+                }
+
+                triggerScreenShake(intensity = 10, duration = 0.14) {
+                    this.state.shakeIntensity = Math.max(this.state.shakeIntensity, intensity);
+                    this.state.shakeTimer = Math.max(this.state.shakeTimer, duration);
+                }
+
+                /* --------------------------------------------------------------------
+                   Lógica Exclusiva do Boss (Fase 5 — Núcleo Overlord)
+                   -------------------------------------------------------------------- */
+                updateBossAbilities(dt, stageCfg) {
+                    if (!stageCfg.isBoss) return;
+
+                    // 1. Ativa Blindagem de Núcleo quando o jogador atinge 3 pontos
+                    if (this.state.scoreP1 >= 3 && !this.effects.ai.coreArmor) {
+                        this.effects.ai.coreArmor = true;
+                        this.audio.bossAbility('coreArmor');
+                        this.triggerScreenShake(14, 0.25);
+                        this.particles.emitShockwave(
+                            this.p2.x + this.p2.width / 2,
+                            this.p2.y + this.p2.height / 2,
+                            CONFIG.COLORS.orbGold,
+                            210
+                        );
+                        this.particles.emitFloatingText(
+                            this.p2.x - 110,
+                            this.p2.y + this.p2.height / 2,
+                            'BLINDAGEM DE NÚCLEO!',
+                            CONFIG.COLORS.orbGold
+                        );
+                    }
+
+                    // 2. Atualiza Feixe EMP (Telégrafo -> Disparo)
+                    const emp = this.effects.boss.empBeam;
+                    if (emp) {
+                        emp.timer -= dt;
+                        if (emp.state === 'TELEGRAPH' && emp.timer <= 0) {
+                            emp.state = 'FIRE';
+                            emp.timer = 0.34;
+                            emp.maxTimer = 0.34;
+                            this.audio.bossAbility('empFire');
+                            this.triggerScreenShake(12, 0.22);
+
+                            // Checa colisão com a raquete do jogador
+                            if (this.p1.y < emp.y + emp.height && this.p1.y + this.p1.height > emp.y) {
+                                this.effects.player.glitch = 5.0;
+                                this.audio.powerDownTrigger();
+                                this.particles.emitSparks(
+                                    this.p1.x + this.p1.width / 2,
+                                    this.p1.y + this.p1.height / 2,
+                                    CONFIG.COLORS.orbRed,
+                                    32,
+                                    -1,
+                                    1.2
+                                );
+                                this.particles.emitFloatingText(
+                                    this.p1.x + 125,
+                                    this.p1.y + this.p1.height / 2,
+                                    'EMP! CONTROLES INVERTIDOS',
+                                    CONFIG.COLORS.orbRed
+                                );
+                            }
+                        } else if (emp.state === 'FIRE' && emp.timer <= 0) {
+                            this.effects.boss.empBeam = null;
+                        }
+                    }
+
+                    if (this.state.screen !== 'PLAYING') return;
+
+                    // 3. Ciclo de disparo dos poderes especiais do Boss
+                    this.aiBrain.abilityTimer -= dt;
+                    if (this.aiBrain.abilityTimer <= 0) {
+                        const candidates = ['portals', 'astral', 'firewall', 'emp'];
+                        let chosen = candidates[Math.floor(Math.random() * candidates.length)];
+                        if (chosen === this.aiBrain.lastAbility) {
+                            chosen = candidates[(candidates.indexOf(chosen) + 1) % candidates.length];
+                        }
+                        this.aiBrain.lastAbility = chosen;
+                        this.aiBrain.abilityTimer = this.effects.ai.coreArmor ? 5.2 : 6.4;
+
+                        if (chosen === 'portals') {
+                            this.effects.boss.portalsTimer = 11.0;
+                            const topY = 150 + Math.random() * 140;
+                            const botY = CONFIG.WORLD_HEIGHT - (150 + Math.random() * 140);
+                            this.effects.boss.portalA.x = CONFIG.WORLD_WIDTH * (0.36 + Math.random() * 0.14);
+                            this.effects.boss.portalA.y = topY;
+                            this.effects.boss.portalB.x = CONFIG.WORLD_WIDTH * (0.56 + Math.random() * 0.14);
+                            this.effects.boss.portalB.y = botY;
+
+                            this.audio.bossAbility('portals');
+                            this.particles.emitFloatingText(
+                                CONFIG.WORLD_WIDTH / 2,
+                                150,
+                                'BOSS: PORTAIS DE DOBRA',
+                                CONFIG.COLORS.bossPurple
+                            );
+                        } else if (chosen === 'astral') {
+                            const spawnY = Math.max(80, Math.min(CONFIG.WORLD_HEIGHT - 220, this.p1.y + (Math.random() - 0.5) * 140));
+                            this.effects.boss.astralBars.push({
+                                x: this.p2.x - 28,
+                                y: spawnY,
+                                width: 22,
+                                height: 140,
+                                vx: -530
+                            });
+                            this.audio.bossAbility('astral');
+                            this.particles.emitFloatingText(
+                                this.p2.x - 130,
+                                spawnY + 40,
+                                'PROJEÇÃO ASTRAL!',
+                                CONFIG.COLORS.boss
+                            );
+                        } else if (chosen === 'firewall') {
+                            this.effects.boss.firewallBlocks = [];
+                            const wallX = CONFIG.WORLD_WIDTH * 0.72;
+                            const positions = [180, 445, 710];
+                            for (const py of positions) {
+                                this.effects.boss.firewallBlocks.push({
+                                    x: wallX,
+                                    y: py,
+                                    width: 24,
+                                    height: 110
+                                });
+                            }
+                            this.audio.bossAbility('firewall');
+                            this.particles.emitFloatingText(
+                                wallX,
+                                140,
+                                'MURALHA DE FIREWALL (QUEBRE COM PUSH)',
+                                CONFIG.COLORS.boss
+                            );
+                        } else if (chosen === 'emp') {
+                            const beamHeight = 155;
+                            const targetY = Math.max(40, Math.min(CONFIG.WORLD_HEIGHT - beamHeight - 40, this.p1.y + this.p1.height / 2 - beamHeight / 2));
+                            this.effects.boss.empBeam = {
+                                state: 'TELEGRAPH',
+                                y: targetY,
+                                height: beamHeight,
+                                timer: 1.35,
+                                maxTimer: 1.35
+                            };
+                            this.audio.bossAbility('empCharge');
+                        }
+                    }
+                }
+
+                /* --------------------------------------------------------------------
+                   Inteligência Artificial (P2 / Boss)
+                   -------------------------------------------------------------------- */
+                updateAI(dt, stageCfg) {
+                    const profile = stageCfg.aiProfile;
+                    const aiInvert = this.effects.ai.glitch > 0 ? -1 : 1;
+                    const aiHeavyMult = this.effects.ai.heavy > 0 ? 0.48 : 1.0;
+
+                    // Escolhe a bola mais perigosa vindo para a direita
+                    let threatBall = this.balls[0];
+                    let bestScore = -Infinity;
+                    for (const b of this.balls) {
+                        const score = b.vx > 0 ? (b.x + b.speed * 0.3) : (b.x * 0.2 - 500);
+                        if (score > bestScore) {
+                            bestScore = score;
+                            threatBall = b;
+                        }
+                    }
+
+                    this.aiBrain.timer -= dt;
+                    if (this.aiBrain.timer <= 0) {
+                        this.aiBrain.timer = profile.reactionDelay;
+
+                        if (threatBall && threatBall.vx > 0) {
+                            const timeToReach = Math.max(0, (this.p2.x - threatBall.x) / threatBall.vx);
+                            let predictedY = threatBall.y + threatBall.vy * timeToReach;
+
+                            const minY = threatBall.radius;
+                            const maxY = CONFIG.WORLD_HEIGHT - threatBall.radius;
+                            const span = maxY - minY;
+                            if (span > 0) {
+                                let normalized = predictedY - minY;
+                                const bounces = Math.floor(Math.abs(normalized) / span);
+                                normalized = ((normalized % span) + span) % span;
+                                predictedY = (bounces % 2 === 1) ? (maxY - normalized) : (minY + normalized);
+                            }
+
+                            const error = (Math.random() - 0.5) * 2 * profile.errorMargin;
+                            this.aiBrain.targetY = predictedY + error;
+                        } else {
+                            this.aiBrain.targetY = CONFIG.WORLD_HEIGHT / 2 + Math.sin(this.effects.animTime * 2) * 60;
+                        }
+                    }
+
+                    const paddleCenter = this.p2.y + this.p2.height / 2;
+                    const diff = this.aiBrain.targetY - paddleCenter;
+                    const deadzone = 12;
+                    let dir = 0;
+                    if (Math.abs(diff) > deadzone) {
+                        dir = Math.sign(diff);
+                    }
+
+                    this.p2.vy = dir * aiInvert * profile.maxSpeed * aiHeavyMult;
+                    this.p2.y += this.p2.vy * dt;
+
+                    // IA decide se dispara Push
+                    if (
+                        stageCfg.aiCanPush &&
+                        this.state.screen === 'PLAYING' &&
+                        threatBall &&
+                        threatBall.vx > 0 &&
+                        this.p2.pushState === 'IDLE' &&
+                        this.p2.cooldownTimer <= 0 &&
+                        !this.p2.fxState.webbed
+                    ) {
+                        const distX = this.p2.x - (threatBall.x + threatBall.radius);
+                        const idealDist = threatBall.speed * (CONFIG.PADDLE.WINDUP_DURATION + 0.045);
+                        const alignedY = Math.abs((threatBall.y) - paddleCenter) <= this.p2.height * 0.55;
+
+                        if (alignedY && distX > 15 && distX <= idealDist && Math.random() < profile.pushChance) {
+                            this.p2.triggerPush(this.audio, this.particles);
+                        }
+                    }
+                }
+
+                /* --------------------------------------------------------------------
+                   Loop Principal de Atualização (dt em segundos)
+                   -------------------------------------------------------------------- */
+                update(dt) {
+                    if (this.state.screen === 'MENU' || this.state.screen === 'PAUSED' || this.state.screen === 'GAMEOVER') {
+                        return;
+                    }
+
+                    if (this.state.introBannerTimer > 0) {
+                        this.state.introBannerTimer = Math.max(0, this.state.introBannerTimer - dt);
+                    }
+
+                    if (this.state.shakeTimer > 0) {
+                        this.state.shakeTimer = Math.max(0, this.state.shakeTimer - dt);
+                        if (this.state.shakeTimer === 0) this.state.shakeIntensity = 0;
+                    }
+
+                    if (this.state.hitStopTimer > 0) {
+                        this.state.hitStopTimer = Math.max(0, this.state.hitStopTimer - dt);
+                        this.particles.update(dt * 0.25, this.effects.player.cryo > 0, this.effects.ai.cryo > 0);
+                        return;
+                    }
+
+                    const stageCfg = this.getActiveStageConfig();
+
+                    this.effects.update(dt);
+                    this.orbs.update(dt, stageCfg, this.particles);
+                    this.updateBossAbilities(dt, stageCfg);
+
+                    // Multiball acionado pelo orbe dourado
+                    if (this.effects.multiballTrigger) {
+                        this.effects.multiballTrigger = false;
+                        if (this.balls.length > 0 && this.balls.length < 3) {
+                            const source = this.balls[0];
+                            this.balls.push(source.cloneWithAngleOffset(0.24));
+                        }
+                    }
+
+                    // 1. Controle do Jogador 1 (Teclado, Mouse e Touch)
+                    const keys = this.state.keys;
+                    const p1Invert = this.effects.player.glitch > 0 ? -1 : 1;
+                    const p1SpeedMult = this.effects.player.heavy > 0 ? 0.48 : 1.0;
+
+                    let dir1 = 0;
+                    if (this.state.mode !== '2P') {
+                        if (keys['KeyW'] || keys['ArrowUp']) dir1 -= 1;
+                        if (keys['KeyS'] || keys['ArrowDown']) dir1 += 1;
+                    } else {
+                        if (keys['KeyW']) dir1 -= 1;
+                        if (keys['KeyS']) dir1 += 1;
+                    }
+                    if (dir1 !== 0) {
+                        this.state.mouseActive = false;
+                    }
+                    this.p1.vy = dir1 * p1Invert * CONFIG.PADDLE.SPEED * p1SpeedMult;
+                    this.p1.y += this.p1.vy * dt;
+
+                    if (this.state.mouseActive && this.state.mouseY !== null) {
+                        const rawTargetY = p1Invert === 1 ? this.state.mouseY : (CONFIG.WORLD_HEIGHT - this.state.mouseY);
+                        const desiredTop = rawTargetY - this.p1.height / 2;
+                        if (this.effects.player.heavy > 0) {
+                            const diff = desiredTop - this.p1.y;
+                            const maxStep = CONFIG.PADDLE.SPEED * p1SpeedMult * dt;
+                            this.p1.y += Math.abs(diff) > maxStep ? Math.sign(diff) * maxStep : diff;
+                        } else {
+                            this.p1.y = desiredTop;
+                        }
+                    }
+
+                    for (const ptr of this.state.pointers.values()) {
+                        if (this.state.mode !== '2P' || ptr.x < CONFIG.WORLD_WIDTH / 2) {
+                            const targetY = p1Invert === 1 ? ptr.y : (CONFIG.WORLD_HEIGHT - ptr.y);
+                            this.p1.y = targetY - this.p1.height / 2;
+                        }
+                    }
+
+                    // 2. Controle do Jogador 2 / IA
+                    if (this.state.mode === '2P') {
+                        const p2Invert = this.effects.ai.glitch > 0 ? -1 : 1;
+                        const p2SpeedMult = this.effects.ai.heavy > 0 ? 0.48 : 1.0;
+                        let dir2 = 0;
+                        if (keys['ArrowUp']) dir2 -= 1;
+                        if (keys['ArrowDown']) dir2 += 1;
+                        this.p2.vy = dir2 * p2Invert * CONFIG.PADDLE.SPEED * p2SpeedMult;
+                        this.p2.y += this.p2.vy * dt;
+
+                        for (const ptr of this.state.pointers.values()) {
+                            if (ptr.x >= CONFIG.WORLD_WIDTH / 2) {
+                                const targetY = p2Invert === 1 ? ptr.y : (CONFIG.WORLD_HEIGHT - ptr.y);
+                                this.p2.y = targetY - this.p2.height / 2;
+                            }
+                        }
+                    } else {
+                        this.updateAI(dt, stageCfg);
+                    }
+
+                    // Atualiza animações/estados das raquetes e limita nas bordas
+                    this.p1.update(dt, this.effects.player);
+                    this.p2.update(dt, this.effects.ai);
+
+                    this.p1.y = Math.max(12, Math.min(CONFIG.WORLD_HEIGHT - this.p1.height - 12, this.p1.y));
+                    this.p2.y = Math.max(12, Math.min(CONFIG.WORLD_HEIGHT - this.p2.height - 12, this.p2.y));
+
+                    // Checa colisão da Projeção Astral do Boss com P1
+                    for (let i = this.effects.boss.astralBars.length - 1; i >= 0; i--) {
+                        const bar = this.effects.boss.astralBars[i];
+                        if (
+                            bar.x < this.p1.x + this.p1.width &&
+                            bar.x + bar.width > this.p1.x &&
+                            bar.y < this.p1.y + this.p1.height &&
+                            bar.y + bar.height > this.p1.y
+                        ) {
+                            this.effects.player.web = 6.5;
+                            this.audio.powerDownTrigger();
+                            this.particles.emitSparks(
+                                this.p1.x + this.p1.width / 2,
+                                this.p1.y + this.p1.height / 2,
+                                CONFIG.COLORS.orbRed,
+                                28,
+                                -1,
+                                1.1
+                            );
+                            this.particles.emitFloatingText(
+                                this.p1.x + 120,
+                                this.p1.y + this.p1.height / 2,
+                                'PRESO NA TEIA ASTRAL!',
+                                CONFIG.COLORS.orbRed
+                            );
+                            this.effects.boss.astralBars.splice(i, 1);
+                        }
+                    }
+
+                    this.particles.update(dt, this.effects.player.cryo > 0, this.effects.ai.cryo > 0);
+
+                    // 3. Contagem de Saque
+                    if (this.state.screen === 'SERVE') {
+                        this.state.serveTimer -= dt;
+                        if (this.state.serveTimer <= 0) {
+                            this.state.screen = 'PLAYING';
+                            if (this.balls.length > 0) {
+                                this.balls[0].launch(this.state.serveDir);
+                            }
+                        }
+                        return;
+                    }
+
+                    // 4. Física das Bolas com Sub-Stepping Anti-Tunneling
+                    const radiusMult = this.effects.getBallRadiusMultiplier();
+                    const sizeSpeedMult = this.effects.getBallSpeedMultiplier();
+                    const sizeState = this.effects.getBallSizeState();
+
+                    for (let bIdx = this.balls.length - 1; bIdx >= 0; bIdx--) {
+                        const ball = this.balls[bIdx];
+                        ball.radius = ball.baseRadius * radiusMult;
+                        if (ball.portalCooldown > 0) {
+                            ball.portalCooldown = Math.max(0, ball.portalCooldown - dt);
+                        }
+
+                        // Campo Magnético (atração suave na respectiva metade da arena)
+                        if (this.effects.player.magnet > 0 && ball.vx < 0 && ball.x < CONFIG.WORLD_WIDTH * 0.52) {
+                            const pCenterY = this.p1.y + this.p1.height / 2;
+                            const pull = (pCenterY - ball.y) * 2.5 * dt;
+                            ball.vy += pull;
+                            const mag = Math.hypot(ball.vx, ball.vy) || 1;
+                            ball.vx = (ball.vx / mag) * ball.speed;
+                            ball.vy = (ball.vy / mag) * ball.speed;
+                        }
+
+                        if (this.effects.ai.magnet > 0 && ball.vx > 0 && ball.x > CONFIG.WORLD_WIDTH * 0.48) {
+                            const pCenterY = this.p2.y + this.p2.height / 2;
+                            const pull = (pCenterY - ball.y) * 2.5 * dt;
+                            ball.vy += pull;
+                            const mag = Math.hypot(ball.vx, ball.vy) || 1;
+                            ball.vx = (ball.vx / mag) * ball.speed;
+                            ball.vy = (ball.vy / mag) * ball.speed;
+                        }
+
+                        // Vórtice Gravitacional no centro da arena
+                        if (this.effects.arena.vortex > 0) {
+                            const dx = CONFIG.WORLD_WIDTH / 2 - ball.x;
+                            const dy = CONFIG.WORLD_HEIGHT / 2 - ball.y;
+                            const distCenter = Math.hypot(dx, dy);
+                            if (distCenter < 245 && distCenter > 15) {
+                                const swirl = 420 * dt;
+                                ball.vy += (dx / distCenter) * swirl;
+                                const mag = Math.hypot(ball.vx, ball.vy) || 1;
+                                ball.vx = (ball.vx / mag) * ball.speed;
+                                ball.vy = (ball.vy / mag) * ball.speed;
+                            }
+                        }
+
+                        // Verifica entrada/saída da Zona Criogênica
+                        const inCryoLeft = this.effects.player.cryo > 0 && ball.x <= CONFIG.WORLD_WIDTH / 2;
+                        const inCryoRight = this.effects.ai.cryo > 0 && ball.x > CONFIG.WORLD_WIDTH / 2;
+
+                        if (inCryoLeft && !ball.wasInCryoLeft && ball.isSupercharged) {
+                            ball.stripSupercharge();
+                            this.particles.emitSparks(ball.x, ball.y, '#7dd3fc', 16, 0, 0.8);
+                        }
+                        if (inCryoRight && !ball.wasInCryoRight && ball.isSupercharged) {
+                            ball.stripSupercharge();
+                            this.particles.emitSparks(ball.x, ball.y, '#7dd3fc', 16, 0, 0.8);
+                        }
+                        ball.wasInCryoLeft = inCryoLeft;
+                        ball.wasInCryoRight = inCryoRight;
+
+                        const cryoMult = (inCryoLeft || inCryoRight) ? 0.55 : 1.0;
+                        const effectiveStepDt = (dt * cryoMult * sizeSpeedMult) / CONFIG.SUB_STEPS;
+
+                        let ballRemoved = false;
+
+                        for (let step = 0; step < CONFIG.SUB_STEPS; step++) {
+                            ball.x += ball.vx * effectiveStepDt;
+                            ball.y += ball.vy * effectiveStepDt;
+
+                            // Bordas Superior e Inferior
+                            if (ball.y - ball.radius <= 10) {
+                                ball.y = 10 + ball.radius;
+                                ball.vy = Math.abs(ball.vy);
+                                this.audio.wallBounce();
+                                this.particles.emitSparks(ball.x, 10, CONFIG.COLORS.p1, 10, 0, 0.6);
+                            } else if (ball.y + ball.radius >= CONFIG.WORLD_HEIGHT - 10) {
+                                ball.y = CONFIG.WORLD_HEIGHT - 10 - ball.radius;
+                                ball.vy = -Math.abs(ball.vy);
+                                this.audio.wallBounce();
+                                this.particles.emitSparks(ball.x, CONFIG.WORLD_HEIGHT - 10, CONFIG.COLORS.p1, 10, 0, 0.6);
+                            }
+
+                            // Colisão com Portais de Dobra do Boss
+                            if (this.effects.boss.portalsTimer > 0 && ball.portalCooldown <= 0) {
+                                const pA = this.effects.boss.portalA;
+                                const pB = this.effects.boss.portalB;
+                                if (Math.hypot(ball.x - pA.x, ball.y - pA.y) <= pA.radius + ball.radius * 0.4) {
+                                    ball.x = pB.x;
+                                    ball.y = pB.y;
+                                    ball.portalCooldown = 0.45;
+                                    this.audio.bossAbility('portals');
+                                    this.particles.emitShockwave(pA.x, pA.y, CONFIG.COLORS.bossPurple, 95);
+                                    this.particles.emitShockwave(pB.x, pB.y, CONFIG.COLORS.boss, 95);
+                                } else if (Math.hypot(ball.x - pB.x, ball.y - pB.y) <= pB.radius + ball.radius * 0.4) {
+                                    ball.x = pA.x;
+                                    ball.y = pA.y;
+                                    ball.portalCooldown = 0.45;
+                                    this.audio.bossAbility('portals');
+                                    this.particles.emitShockwave(pB.x, pB.y, CONFIG.COLORS.boss, 95);
+                                    this.particles.emitShockwave(pA.x, pA.y, CONFIG.COLORS.bossPurple, 95);
+                                }
+                            }
+
+                            // Colisão com Projeção Astral do Boss (bola destrói a barra astral!)
+                            for (let aIdx = this.effects.boss.astralBars.length - 1; aIdx >= 0; aIdx--) {
+                                const bar = this.effects.boss.astralBars[aIdx];
+                                if (this.circleRectOverlap(ball, bar)) {
+                                    this.audio.laserShatter();
+                                    this.particles.emitShockwave(bar.x + bar.width / 2, bar.y + bar.height / 2, CONFIG.COLORS.boss, 110);
+                                    this.particles.emitSparks(bar.x + bar.width / 2, bar.y + bar.height / 2, CONFIG.COLORS.boss, 24, 0, 1.1);
+                                    this.effects.boss.astralBars.splice(aIdx, 1);
+                                }
+                            }
+
+                            // Colisão com Muralha de Firewall do Boss (Push destrói os blocos!)
+                            for (let fIdx = this.effects.boss.firewallBlocks.length - 1; fIdx >= 0; fIdx--) {
+                                const blk = this.effects.boss.firewallBlocks[fIdx];
+                                if (this.circleRectOverlap(ball, blk)) {
+                                    if (ball.isSupercharged) {
+                                        this.audio.laserShatter();
+                                        this.triggerScreenShake(11, 0.16);
+                                        this.particles.emitShockwave(blk.x + blk.width / 2, blk.y + blk.height / 2, CONFIG.COLORS.boss, 120);
+                                        this.particles.emitSparks(blk.x + blk.width / 2, blk.y + blk.height / 2, CONFIG.COLORS.boss, 28, 1, 1.2);
+                                        this.effects.boss.firewallBlocks.splice(fIdx, 1);
+                                    } else {
+                                        this.resolveRectBounce(ball, blk, CONFIG.COLORS.boss);
+                                    }
+                                }
+                            }
+
+                            // Colisão com Barreira Móvel Central (Dourada)
+                            if (this.effects.arena.centerWall > 0) {
+                                const w = this.effects.wallObj;
+                                if (this.circleRectOverlap(ball, w)) {
+                                    this.resolveRectBounce(ball, w, CONFIG.COLORS.orbGold);
+                                }
+                            }
+
+                            // Coleta de Orbes na Arena
+                            this.orbs.checkBallCollection(ball, this.effects, this.audio, this.particles, stageCfg);
+
+                            // Colisão com Raquete P1 (e Clone Espelho P1)
+                            if (ball.vx < 0) {
+                                if (this.checkPaddleCollision(ball, this.p1, 1, 'player')) break;
+                                if (this.effects.player.clone > 0) {
+                                    const cloneP1 = this.p1.getCloneHitbox();
+                                    if (this.checkPaddleCollision(ball, cloneP1, 1, 'player')) break;
+                                }
+                            }
+
+                            // Colisão com Raquete P2 / Boss (e Clone Espelho IA)
+                            if (ball.vx > 0) {
+                                if (this.checkPaddleCollision(ball, this.p2, -1, 'ai')) break;
+                                if (this.effects.ai.clone > 0) {
+                                    const cloneP2 = this.p2.getCloneHitbox();
+                                    if (this.checkPaddleCollision(ball, cloneP2, -1, 'ai')) break;
+                                }
+                            }
+
+                            // Colisão com Barreira Laser P1 (x = 18)
+                            if (this.effects.player.laser > 0 && ball.vx < 0 && ball.x - ball.radius <= 24) {
+                                ball.x = 24 + ball.radius;
+                                ball.vx = Math.abs(ball.vx);
+                                ball.lastHitter = 'player';
+                                this.effects.player.laser = 0;
+                                this.audio.laserShatter();
+                                this.triggerScreenShake(12, 0.18);
+                                this.particles.emitShockwave(24, ball.y, CONFIG.COLORS.p1, 170);
+                                this.particles.emitSparks(24, ball.y, CONFIG.COLORS.p1, 34, 1, 1.3);
+                                this.particles.emitFloatingText(140, ball.y, 'BARREIRA ATIVADA!', CONFIG.COLORS.p1);
+                            }
+
+                            // Colisão com Barreira Laser IA (x = WORLD_WIDTH - 18)
+                            if (this.effects.ai.laser > 0 && ball.vx > 0 && ball.x + ball.radius >= CONFIG.WORLD_WIDTH - 24) {
+                                ball.x = CONFIG.WORLD_WIDTH - 24 - ball.radius;
+                                ball.vx = -Math.abs(ball.vx);
+                                ball.lastHitter = 'ai';
+                                this.effects.ai.laser = 0;
+                                this.audio.laserShatter();
+                                this.triggerScreenShake(12, 0.18);
+                                this.particles.emitShockwave(CONFIG.WORLD_WIDTH - 24, ball.y, CONFIG.COLORS.p2, 170);
+                                this.particles.emitSparks(CONFIG.WORLD_WIDTH - 24, ball.y, CONFIG.COLORS.p2, 34, -1, 1.3);
+                                this.particles.emitFloatingText(CONFIG.WORLD_WIDTH - 140, ball.y, 'BARREIRA IA!', CONFIG.COLORS.p2);
+                            }
+
+                            // Pontuação (Gol)
+                            if (ball.x + ball.radius < 0) {
+                                this.handleScore(2, bIdx);
+                                ballRemoved = true;
+                                break;
+                            } else if (ball.x - ball.radius > CONFIG.WORLD_WIDTH) {
+                                this.handleScore(1, bIdx);
+                                ballRemoved = true;
+                                break;
+                            }
+                        }
+
+                        if (!ballRemoved) {
+                            ball.recordTrail(inCryoLeft || inCryoRight, sizeState);
+                        }
+                    }
+                }
+
+                circleRectOverlap(ball, rect) {
+                    const closestX = Math.max(rect.x, Math.min(ball.x, rect.x + rect.width));
+                    const closestY = Math.max(rect.y, Math.min(ball.y, rect.y + rect.height));
+                    const dx = ball.x - closestX;
+                    const dy = ball.y - closestY;
+                    return (dx * dx + dy * dy) <= (ball.radius * ball.radius);
+                }
+
+                resolveRectBounce(ball, rect, sparkColor) {
+                    const centerX = rect.x + rect.width / 2;
+                    const centerY = rect.y + rect.height / 2;
+                    const overlapX = (rect.width / 2 + ball.radius) - Math.abs(ball.x - centerX);
+                    const overlapY = (rect.height / 2 + ball.radius) - Math.abs(ball.y - centerY);
+
+                    if (overlapX < overlapY) {
+                        if (ball.x < centerX) {
+                            ball.x = rect.x - ball.radius - 1;
+                            ball.vx = -Math.abs(ball.vx);
+                        } else {
+                            ball.x = rect.x + rect.width + ball.radius + 1;
+                            ball.vx = Math.abs(ball.vx);
+                        }
+                    } else {
+                        if (ball.y < centerY) {
+                            ball.y = rect.y - ball.radius - 1;
+                            ball.vy = -Math.abs(ball.vy);
+                        } else {
+                            ball.y = rect.y + rect.height + ball.radius + 1;
+                            ball.vy = Math.abs(ball.vy);
+                        }
+                    }
+
+                    this.audio.barrierBounce();
+                    this.particles.emitSparks(ball.x, ball.y, sparkColor, 14, 0, 0.85);
+                }
+
+                checkPaddleCollision(ball, paddleObj, reboundDirX, hitterTag) {
+                    if (!this.circleRectOverlap(ball, paddleObj)) return false;
+
+                    // Reposiciona fora da face frontal da raquete
+                    if (reboundDirX === 1) {
+                        ball.x = paddleObj.x + paddleObj.width + ball.radius + 1;
+                    } else {
+                        ball.x = paddleObj.x - ball.radius - 1;
+                    }
+
+                    const paddleCenter = paddleObj.y + paddleObj.height / 2;
+                    const relativeY = Math.max(-1, Math.min(1, (ball.y - paddleCenter) / (paddleObj.height / 2)));
+                    const bounceAngle = relativeY * CONFIG.BALL.MAX_ANGLE;
+
+                    // Verifica se acertou o centro blindado do Boss
+                    const hitCoreArmor = !!paddleObj.coreArmorActive && Math.abs(relativeY) <= 0.46;
+
+                    this.state.rally += 1;
+                    ball.lastHitter = hitterTag;
+
+                    if (paddleObj.isPushActive || hitCoreArmor) {
+                        const isSuper = !!paddleObj.superPushActive;
+                        const mult = isSuper
+                            ? CONFIG.BALL.PUSH_MULTIPLIER * CONFIG.BALL.SUPER_PUSH_BONUS
+                            : CONFIG.BALL.PUSH_MULTIPLIER;
+                        const maxSpd = isSuper
+                            ? CONFIG.BALL.MAX_SUPER_PUSH_SPEED
+                            : CONFIG.BALL.MAX_PUSH_SPEED;
+
+                        ball.speed = Math.min(maxSpd, Math.max(ball.speed * mult, CONFIG.BALL.BASE_SPEED * 1.48));
+                        ball.isSupercharged = true;
+                        ball.chargeColor = hitCoreArmor ? CONFIG.COLORS.orbGold : paddleObj.color;
+
+                        this.audio.pushImpact(isSuper || hitCoreArmor);
+                        this.state.hitStopTimer = isSuper ? 0.048 : 0.035;
+                        this.triggerScreenShake(isSuper ? 16 : 11, isSuper ? 0.20 : 0.14);
+
+                        this.particles.emitShockwave(
+                            ball.x,
+                            ball.y,
+                            ball.chargeColor,
+                            isSuper ? 220 : 155
+                        );
+                        if (isSuper || hitCoreArmor) {
+                            this.particles.emitShockwave(ball.x, ball.y, '#ffffff', 120);
+                        }
+                        this.particles.emitSparks(
+                            ball.x,
+                            ball.y,
+                            ball.chargeColor,
+                            isSuper ? 44 : 30,
+                            reboundDirX,
+                            isSuper ? 1.55 : 1.3
+                        );
+
+                        if (hitCoreArmor) {
+                            this.particles.emitFloatingText(ball.x - 90, ball.y - 26, 'CONTRA-GOLPE DO NÚCLEO!', CONFIG.COLORS.orbGold);
+                        }
+                    } else {
+                        if (ball.isSupercharged) {
+                            ball.speed = Math.max(ball.speed * 0.88, CONFIG.BALL.BASE_SPEED * 1.15);
+                            ball.isSupercharged = false;
+                            ball.chargeColor = CONFIG.COLORS.ballNormal;
+                        } else {
+                            ball.speed = Math.min(CONFIG.BALL.MAX_NORMAL_SPEED, ball.speed * CONFIG.BALL.NORMAL_GAIN);
+                        }
+
+                        this.audio.paddleHit(this.state.rally);
+                        this.particles.emitSparks(ball.x, ball.y, paddleObj.color, 14, reboundDirX, 0.8);
+                    }
+
+                    ball.vx = Math.cos(bounceAngle) * ball.speed * reboundDirX;
+                    ball.vy = Math.sin(bounceAngle) * ball.speed;
+                    return true;
+                }
+
+                handleScore(scorerPlayer, ballIndex) {
+                    const goalX = scorerPlayer === 1 ? CONFIG.WORLD_WIDTH : 0;
+                    const goalY = this.balls[ballIndex] ? this.balls[ballIndex].y : CONFIG.WORLD_HEIGHT / 2;
+                    const goalColor = scorerPlayer === 1 ? CONFIG.COLORS.p1 : this.p2.color;
+
+                    this.particles.emitShockwave(goalX, goalY, goalColor, 220);
+                    this.particles.emitSparks(goalX, goalY, goalColor, 38, scorerPlayer === 1 ? -1 : 1, 1.3);
+                    this.triggerScreenShake(15, 0.22);
+
+                    if (scorerPlayer === 1) {
+                        this.state.scoreP1 += 1;
+                        this.audio.scorePoint(true);
+                    } else {
+                        this.state.scoreP2 += 1;
+                        this.audio.scorePoint(false);
+                    }
+
+                    // Remove a bola que fez o gol; se ainda houver outra (Multiball), o jogo continua!
+                    this.balls.splice(ballIndex, 1);
+
+                    // Verifica vitória na partida
+                    if (this.state.scoreP1 >= CONFIG.WIN_SCORE || this.state.scoreP2 >= CONFIG.WIN_SCORE) {
+                        this.finishMatch(this.state.scoreP1 >= CONFIG.WIN_SCORE);
+                        return;
+                    }
+
+                    if (this.balls.length === 0) {
+                        this.prepareServe(scorerPlayer === 1 ? -1 : 1);
+                    }
+                }
+
+                finishMatch(p1Won) {
+                    this.state.screen = 'GAMEOVER';
+                    const badge = document.getElementById('gameover-badge');
+                    const title = document.getElementById('gameover-title');
+                    const score = document.getElementById('gameover-score');
+                    const nextBtn = document.getElementById('btn-next-action');
+
+                    score.textContent = `Placar Final: ${this.state.scoreP1} x ${this.state.scoreP2}`;
+
+                    if (this.state.mode === '1P') {
+                        const stg = this.state.currentStage;
+                        if (p1Won) {
+                            this.audio.stageClear();
+                            if (stg < 5) {
+                                badge.textContent = `FASE ${stg} CONCLUÍDA`;
+                                title.textContent = stg === 4 ? 'CAOS SUPERADO!' : `FASE ${stg} SUPERADA!`;
+                                nextBtn.textContent = stg === 4 ? 'ENFRENTAR O BOSS (FASE 5)' : `IR PARA A FASE ${stg + 1}`;
+                                nextBtn.onclick = () => this.startMatch('1P', stg + 1);
+                            } else {
+                                badge.textContent = 'PROTOCOLO CONCLUÍDO // 100%';
+                                title.textContent = 'NÚCLEO OVERLORD DERROTADO!';
+                                nextBtn.textContent = 'JOGAR CAMPANHA NOVAMENTE';
+                                nextBtn.onclick = () => this.startMatch('1P', 1);
+                            }
+                        } else {
+                            badge.textContent = `FALHA NA FASE ${stg}`;
+                            title.textContent = stg === 5 ? 'DERROTADO PELO BOSS' : 'SISTEMA COMPROMETIDO';
+                            nextBtn.textContent = `TENTAR FASE ${stg} NOVAMENTE`;
+                            nextBtn.onclick = () => this.startMatch('1P', stg);
+                        }
+                    } else {
+                        if (p1Won) {
+                            this.audio.stageClear();
+                            badge.textContent = 'FIM DE PARTIDA';
+                            title.textContent = this.state.mode === '2P' ? 'VITÓRIA DO JOGADOR 1!' : 'VITÓRIA NA ARENA!';
+                        } else {
+                            badge.textContent = 'FIM DE PARTIDA';
+                            title.textContent = this.state.mode === '2P' ? 'VITÓRIA DO JOGADOR 2!' : 'VITÓRIA DA IA!';
+                        }
+                        nextBtn.textContent = 'JOGAR NOVAMENTE';
+                        nextBtn.onclick = () => this.startMatch(this.state.mode, 0);
+                    }
+
+                    document.getElementById('overlay-gameover').classList.remove('hidden');
+                }
+
+                /* --------------------------------------------------------------------
+                   Renderização da Arena Tron & HUD
+                   -------------------------------------------------------------------- */
+                render() {
+                    const ctx = this.ctx;
+                    const scaleX = this.canvas.width / CONFIG.WORLD_WIDTH;
+                    const scaleY = this.canvas.height / CONFIG.WORLD_HEIGHT;
+
+                    ctx.save();
+                    ctx.scale(scaleX, scaleY);
+
+                    // Tremor de tela (Screen Shake)
+                    if (this.state.shakeTimer > 0 && this.state.shakeIntensity > 0) {
+                        const sx = (Math.random() - 0.5) * 2 * this.state.shakeIntensity;
+                        const sy = (Math.random() - 0.5) * 2 * this.state.shakeIntensity;
+                        ctx.translate(sx, sy);
+                    }
+
+                    // Fundo escuro e grade Tron
+                    ctx.fillStyle = CONFIG.COLORS.bg;
+                    ctx.fillRect(0, 0, CONFIG.WORLD_WIDTH, CONFIG.WORLD_HEIGHT);
+                    this.drawGrid(ctx);
+
+                    // Efeitos de quadra (Zona Crio, Vórtice, Ímã, Barreira Central, Laser, Poderes Boss)
+                    this.effects.drawCourtEffects(ctx, this.p1, this.p2, this.balls);
+                    if (this.effects.player.cryo > 0 || this.effects.ai.cryo > 0) {
+                        this.particles.drawCryoSnowflakes(ctx, this.effects.player.cryo > 0, this.effects.ai.cryo > 0);
+                    }
+
+                    // Placar gigante translúcido e cabeçalho da fase
+                    this.drawScoreboardAndStageHeader(ctx);
+
+                    // Orbes de Power-up / Power-down / Neutros
+                    this.orbs.drawOrbs(ctx);
+
+                    // Clones Espelho & Raquetes Principais
+                    if (this.effects.player.clone > 0) this.p1.drawClone(ctx);
+                    if (this.effects.ai.clone > 0) this.p2.drawClone(ctx);
+                    this.p1.draw(ctx);
+                    this.p2.draw(ctx);
+
+                    // Barras de carga do Push e temporizadores HUD ativos
+                    this.drawPushChargeBars(ctx);
+                    this.effects.drawActiveHUD(ctx);
+
+                    // Bolas
+                    const sizeState = this.effects.getBallSizeState();
+                    for (const ball of this.balls) {
+                        const inCryo = (this.effects.player.cryo > 0 && ball.x <= CONFIG.WORLD_WIDTH / 2) ||
+                                       (this.effects.ai.cryo > 0 && ball.x > CONFIG.WORLD_WIDTH / 2);
+                        ball.draw(ctx, inCryo, sizeState);
+                    }
+
+                    // Partículas, Ondas de Choque e Textos Flutuantes
+                    this.particles.draw(ctx);
+
+                    // Banner de início de fase
+                    if (this.state.introBannerTimer > 0 && this.state.screen !== 'MENU') {
+                        this.drawIntroBanner(ctx);
+                    }
+
+                    ctx.restore();
+                }
+
+                drawGrid(ctx) {
+                    const step = 50;
+                    ctx.save();
+                    for (let x = 0; x <= CONFIG.WORLD_WIDTH; x += step) {
+                        ctx.strokeStyle = x % 200 === 0 ? CONFIG.COLORS.gridMajor : CONFIG.COLORS.grid;
+                        ctx.lineWidth = x % 200 === 0 ? 1.5 : 1;
+                        ctx.beginPath();
+                        ctx.moveTo(x, 0);
+                        ctx.lineTo(x, CONFIG.WORLD_HEIGHT);
+                        ctx.stroke();
+                    }
+                    for (let y = 0; y <= CONFIG.WORLD_HEIGHT; y += step) {
+                        ctx.strokeStyle = y % 200 === 0 ? CONFIG.COLORS.gridMajor : CONFIG.COLORS.grid;
+                        ctx.lineWidth = y % 200 === 0 ? 1.5 : 1;
+                        ctx.beginPath();
+                        ctx.moveTo(0, y);
+                        ctx.lineTo(CONFIG.WORLD_WIDTH, y);
+                        ctx.stroke();
+                    }
+
+                    // Linha divisória central
+                    ctx.strokeStyle = CONFIG.COLORS.centerLine;
+                    ctx.lineWidth = 3;
+                    ctx.setLineDash([18, 16]);
+                    ctx.beginPath();
+                    ctx.moveTo(CONFIG.WORLD_WIDTH / 2, 12);
+                    ctx.lineTo(CONFIG.WORLD_WIDTH / 2, CONFIG.WORLD_HEIGHT - 12);
+                    ctx.stroke();
+                    ctx.restore();
+                }
+
+                drawScoreboardAndStageHeader(ctx) {
+                    const stageCfg = this.getActiveStageConfig();
+                    ctx.save();
+
+                    // Título da fase no topo central
+                    ctx.font = '800 16px monospace';
+                    ctx.textAlign = 'center';
+                    ctx.fillStyle = stageCfg.isBoss ? CONFIG.COLORS.boss : (stageCfg.chaosMode ? CONFIG.COLORS.orbGold : CONFIG.COLORS.p1);
+                    ctx.shadowColor = ctx.fillStyle;
+                    ctx.shadowBlur = 10;
+                    ctx.fillText(stageCfg.title, CONFIG.WORLD_WIDTH / 2, 34);
+
+                    // Placar gigante ao fundo
+                    ctx.font = '900 150px system-ui, -apple-system, sans-serif';
+                    ctx.textBaseline = 'middle';
+
+                    ctx.fillStyle = 'rgba(0, 243, 255, 0.14)';
+                    ctx.shadowColor = CONFIG.COLORS.p1;
+                    ctx.shadowBlur = 24;
+                    ctx.fillText(String(this.state.scoreP1), CONFIG.WORLD_WIDTH * 0.36, CONFIG.WORLD_HEIGHT * 0.5);
+
+                    ctx.fillStyle = stageCfg.isBoss ? 'rgba(230, 0, 38, 0.22)' : 'rgba(255, 123, 0, 0.14)';
+                    ctx.shadowColor = stageCfg.isBoss ? CONFIG.COLORS.bossGlow : CONFIG.COLORS.p2;
+                    ctx.fillText(String(this.state.scoreP2), CONFIG.WORLD_WIDTH * 0.64, CONFIG.WORLD_HEIGHT * 0.5);
+
+                    ctx.restore();
+                }
+
+                drawPushChargeBars(ctx) {
+                    const stageCfg = this.getActiveStageConfig();
+                    ctx.save();
+
+                    // Barra de carga Push P1 (canto superior esquerdo)
+                    const barW = 190;
+                    const barH = 10;
+                    const p1X = 64;
+                    const topY = 24;
+
+                    ctx.font = '800 12px monospace';
+                    ctx.textAlign = 'left';
+                    ctx.fillStyle = this.effects.player.web > 0 ? CONFIG.COLORS.orbRed : CONFIG.COLORS.p1;
+                    ctx.fillText(this.effects.player.web > 0 ? 'P1 // PUSH TRAVADO (TEIA)' : 'P1 // PUSH', p1X, topY - 6);
+
+                    ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
+                    ctx.fillRect(p1X, topY, barW, barH);
+                    ctx.fillStyle = this.effects.player.web > 0 ? CONFIG.COLORS.orbRed : CONFIG.COLORS.p1;
+                    ctx.shadowColor = ctx.fillStyle;
+                    ctx.shadowBlur = 10;
+                    ctx.fillRect(p1X, topY, barW * (this.effects.player.web > 0 ? 0 : this.p1.chargeRatio), barH);
+
+                    // Barra de carga Push P2 / IA / Boss (canto superior direito)
+                    const p2X = CONFIG.WORLD_WIDTH - 64 - barW;
+                    ctx.textAlign = 'right';
+                    const p2Color = stageCfg.isBoss ? CONFIG.COLORS.boss : CONFIG.COLORS.p2;
+
+                    if (!stageCfg.aiCanPush && this.state.mode === '1P') {
+                        ctx.fillStyle = '#64748b';
+                        ctx.shadowBlur = 0;
+                        ctx.fillText('IA // PUSH BLOQUEADO', CONFIG.WORLD_WIDTH - 64, topY - 6);
+                        ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
+                        ctx.fillRect(p2X, topY, barW, barH);
+                    } else {
+                        const labelRight = stageCfg.isBoss ? 'BOSS // NÚCLEO OVERLORD' : (this.state.mode === '2P' ? 'P2 // PUSH' : 'IA // PUSH');
+                        ctx.fillStyle = this.effects.ai.web > 0 ? CONFIG.COLORS.orbRed : p2Color;
+                        ctx.fillText(this.effects.ai.web > 0 ? 'IA // PUSH TRAVADO' : labelRight, CONFIG.WORLD_WIDTH - 64, topY - 6);
+
+                        ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
+                        ctx.fillRect(p2X, topY, barW, barH);
+                        const ratio2 = this.effects.ai.web > 0 ? 0 : this.p2.chargeRatio;
+                        ctx.fillStyle = this.effects.ai.web > 0 ? CONFIG.COLORS.orbRed : p2Color;
+                        ctx.shadowColor = ctx.fillStyle;
+                        ctx.shadowBlur = 10;
+                        ctx.fillRect(p2X + barW * (1 - ratio2), topY, barW * ratio2, barH);
+                    }
+
+                    ctx.restore();
+                }
+
+                drawIntroBanner(ctx) {
+                    const stageCfg = this.getActiveStageConfig();
+                    const alpha = Math.min(1, this.state.introBannerTimer * 1.4);
+                    const accent = stageCfg.isBoss ? CONFIG.COLORS.boss : (stageCfg.chaosMode ? CONFIG.COLORS.orbGold : CONFIG.COLORS.p1);
+
+                    ctx.save();
+                    ctx.globalAlpha = alpha;
+                    ctx.fillStyle = 'rgba(4, 8, 18, 0.84)';
+                    ctx.strokeStyle = accent;
+                    ctx.lineWidth = 2;
+                    ctx.shadowColor = accent;
+                    ctx.shadowBlur = 24;
+
+                    const boxW = 780;
+                    const boxH = 106;
+                    const bx = (CONFIG.WORLD_WIDTH - boxW) / 2;
+                    const by = CONFIG.WORLD_HEIGHT * 0.22;
+
+                    ctx.beginPath();
+                    ctx.roundRect(bx, by, boxW, boxH, 14);
+                    ctx.fill();
+                    ctx.stroke();
+
+                    ctx.font = '900 28px system-ui, -apple-system, sans-serif';
+                    ctx.fillStyle = '#ffffff';
+                    ctx.textAlign = 'center';
+                    ctx.fillText(stageCfg.title, CONFIG.WORLD_WIDTH / 2, by + 44);
+
+                    ctx.font = '700 15px monospace';
+                    ctx.fillStyle = accent;
+                    ctx.fillText(stageCfg.subtitle, CONFIG.WORLD_WIDTH / 2, by + 78);
+                    ctx.restore();
+                }
+
+                start() {
+                    const loop = (timestamp) => {
+                        if (!this.lastTime) this.lastTime = timestamp;
+                        const dt = Math.min(0.05, Math.max(0.001, (timestamp - this.lastTime) / 1000));
+                        this.lastTime = timestamp;
+
+                        this.update(dt);
+                        this.render();
+                        requestAnimationFrame(loop);
+                    };
+                    requestAnimationFrame(loop);
+                }
+            }
+
+            window.onload = () => {
+                const game = new GameEngine();
+                game.start();
+            };
+        })();
+    </script>
+</body>
+</html>
