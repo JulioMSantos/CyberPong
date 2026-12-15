@@ -2583,10 +2583,19 @@
                         break;
 
                     // --- FENÔMENOS NEUTROS DOURADOS ---
-                    case 'centerWall':
+                    case 'centerWall': {
                         this.effects.arena.centerWall = 14.0;
+                        const refBall = this.balls[0];
+                        if (refBall && refBall.y < CONFIG.WORLD_HEIGHT * 0.5) {
+                            this.effects.arena.centerWallY = CONFIG.WORLD_HEIGHT - 150;
+                            this.effects.arena.centerWallDir = -1;
+                        } else {
+                            this.effects.arena.centerWallY = 150;
+                            this.effects.arena.centerWallDir = 1;
+                        }
                         this.showToast('ARENA: BARREIRA MÓVEL CENTRAL');
                         break;
+                    }
                     case 'bigBall':
                         this.effects.arena.bigBall = 12.0;
                         this.effects.arena.microBall = 0;
@@ -2686,14 +2695,16 @@
                 dec(this.effects.ai);
                 dec(this.effects.arena);
 
-                // Barreira móvel central
+                // Barreira móvel central (movimento contínuo para cima e para baixo com folga nas bordas)
                 if (this.effects.arena.centerWall > 0) {
-                    this.effects.arena.centerWallY += this.effects.arena.centerWallDir * 240 * dt;
-                    if (this.effects.arena.centerWallY < 110) {
-                        this.effects.arena.centerWallY = 110;
+                    const minWallY = 130;
+                    const maxWallY = CONFIG.WORLD_HEIGHT - 130;
+                    this.effects.arena.centerWallY += this.effects.arena.centerWallDir * 235 * dt;
+                    if (this.effects.arena.centerWallY <= minWallY) {
+                        this.effects.arena.centerWallY = minWallY;
                         this.effects.arena.centerWallDir = 1;
-                    } else if (this.effects.arena.centerWallY > CONFIG.WORLD_HEIGHT - 110) {
-                        this.effects.arena.centerWallY = CONFIG.WORLD_HEIGHT - 110;
+                    } else if (this.effects.arena.centerWallY >= maxWallY) {
+                        this.effects.arena.centerWallY = maxWallY;
                         this.effects.arena.centerWallDir = -1;
                     }
                 }
@@ -2942,21 +2953,24 @@
                         }
 
                         // Reposiciona bola fora da raquete para evitar grude
-                        ball.x = rect.x + dir * (halfW + 1);
+                        if (paddle.side === 'left') {
+                            ball.x = rect.x + paddle.width * 0.5 + ball.radius + 2;
+                        } else {
+                            ball.x = rect.x - paddle.width * 0.5 - ball.radius - 2;
+                        }
+
                         ball.vx = Math.cos(bounceAngle) * newSpeed * dir;
-                        ball.vy = Math.sin(bounceAngle) * newSpeed + paddle.vy * 0.16;
-                        ball.setSpeed(newSpeed);
+                        ball.vy = Math.sin(bounceAngle) * newSpeed;
                         ball.owner = paddle.side === 'left' ? 'player' : 'ai';
 
                         const sparkColor = paddle.side === 'left' ? '#00f3ff' : (isBossRight ? '#e60026' : '#ff6b00');
-                        this.particles.burst(ball.x, ball.y, sparkColor, striking ? 22 : 12, striking ? 420 : 250);
-                        return true;
+                        this.particles.burst(ball.x, ball.y, sparkColor, striking ? 20 : 12, striking ? 380 : 240);
+                        break;
                     }
                 }
-                return false;
             }
 
-            resolveBoxBounce(ball, boxX, boxY, boxW, boxH) {
+            resolveBoxBounce(ball, boxX, boxY, boxW, boxH, wallVx = 0, wallVy = 0) {
                 const halfW = boxW * 0.5;
                 const halfH = boxH * 0.5;
                 const closestX = Math.max(boxX - halfW, Math.min(boxX + halfW, ball.x));
@@ -2967,30 +2981,44 @@
 
                 if (distSq > ball.radius * ball.radius) return false;
 
+                const prevSpeed = ball.getSpeed();
+
                 if (distSq > 0.0001) {
                     const dist = Math.sqrt(distSq);
                     const nx = dx / dist;
                     const ny = dy / dist;
-                    ball.x = closestX + nx * (ball.radius + 1.5);
-                    ball.y = closestY + ny * (ball.radius + 1.5);
-                    const dot = ball.vx * nx + ball.vy * ny;
+                    ball.x = closestX + nx * (ball.radius + 2);
+                    ball.y = closestY + ny * (ball.radius + 2);
+
+                    const relVx = ball.vx - wallVx;
+                    const relVy = ball.vy - wallVy;
+                    const dot = relVx * nx + relVy * ny;
                     if (dot < 0) {
                         ball.vx -= 2 * dot * nx;
                         ball.vy -= 2 * dot * ny;
+                    }
+
+                    // Garante que uma barra em movimento vertical nunca engula a bola pelo topo/base
+                    if (ny < -0.5) {
+                        ball.vy = Math.min(ball.vy, wallVy - 160);
+                    } else if (ny > 0.5) {
+                        ball.vy = Math.max(ball.vy, wallVy + 160);
                     }
                 } else {
                     const penX = (halfW + ball.radius) - Math.abs(ball.x - boxX);
                     const penY = (halfH + ball.radius) - Math.abs(ball.y - boxY);
                     if (penX < penY) {
                         const sx = ball.x >= boxX ? 1 : -1;
-                        ball.x = boxX + sx * (halfW + ball.radius + 1.5);
-                        ball.vx = sx * Math.abs(ball.vx);
+                        ball.x = boxX + sx * (halfW + ball.radius + 2);
+                        ball.vx = sx * Math.max(Math.abs(ball.vx), Math.abs(wallVx) + 160);
                     } else {
                         const sy = ball.y >= boxY ? 1 : -1;
-                        ball.y = boxY + sy * (halfH + ball.radius + 1.5);
-                        ball.vy = sy * Math.abs(ball.vy);
+                        ball.y = boxY + sy * (halfH + ball.radius + 2);
+                        ball.vy = sy * Math.max(Math.abs(ball.vy), Math.abs(wallVy) + 160);
                     }
                 }
+
+                ball.setSpeed(Math.max(prevSpeed, ball.getSpeed()));
                 return true;
             }
 
@@ -3059,7 +3087,8 @@
                         if (this.effects.arena.centerWall > 0) {
                             const cwX = CONFIG.WORLD_WIDTH * 0.5;
                             const cwY = this.effects.arena.centerWallY;
-                            if (this.resolveBoxBounce(b, cwX, cwY, 14, 145)) {
+                            const wallVy = this.effects.arena.centerWallDir * 235;
+                            if (this.resolveBoxBounce(b, cwX, cwY, 16, 145, 0, wallVy)) {
                                 this.audio.hitWall();
                                 this.particles.burst(b.x, b.y, '#fbbf24', 10, 220);
                             }
@@ -3323,6 +3352,48 @@
 
                 drawList(this.effects.player, 24, 'left', '#00f3ff');
                 drawList(this.effects.ai, CONFIG.WORLD_WIDTH - 24, 'right', '#ff6b00');
+
+                // Indicador central de fenômenos dourados da arena
+                const arenaItems = [];
+                if (this.effects.arena.centerWall > 0) arenaItems.push({ label: 'BARREIRA CENTRAL', time: this.effects.arena.centerWall, max: 14 });
+                if (this.effects.arena.bigBall > 0) arenaItems.push({ label: 'BOLA GIGANTE', time: this.effects.arena.bigBall, max: 12 });
+                if (this.effects.arena.microBall > 0) arenaItems.push({ label: 'BOLA MICRO', time: this.effects.arena.microBall, max: 11 });
+                if (this.effects.arena.vortex > 0) arenaItems.push({ label: 'VÓRTICE', time: this.effects.arena.vortex, max: 13 });
+
+                if (arenaItems.length > 0) {
+                    ctx.save();
+                    ctx.font = '700 10px Orbitron, sans-serif';
+                    arenaItems.forEach((item, idx) => {
+                        const badgeW = 166;
+                        const badgeH = 20;
+                        const bx = CONFIG.WORLD_WIDTH * 0.5 - badgeW * 0.5;
+                        const by = 104 + idx * 24;
+
+                        ctx.fillStyle = 'rgba(4, 10, 24, 0.86)';
+                        ctx.strokeStyle = '#fbbf24';
+                        ctx.lineWidth = 1.2;
+                        ctx.beginPath();
+                        if (typeof ctx.roundRect === 'function') {
+                            ctx.roundRect(bx, by, badgeW, badgeH, 6);
+                        } else {
+                            ctx.rect(bx, by, badgeW, badgeH);
+                        }
+                        ctx.fill();
+                        ctx.stroke();
+
+                        const pct = Math.max(0, Math.min(1, item.time / item.max));
+                        ctx.fillStyle = '#fbbf24';
+                        ctx.fillRect(bx + 3, by + badgeH - 3, (badgeW - 6) * pct, 2);
+
+                        ctx.fillStyle = '#fef3c7';
+                        ctx.textAlign = 'left';
+                        ctx.fillText(item.label, bx + 8, by + 13);
+                        ctx.textAlign = 'right';
+                        ctx.fillStyle = '#fbbf24';
+                        ctx.fillText(`${item.time.toFixed(1)}s`, bx + badgeW - 7, by + 13);
+                    });
+                    ctx.restore();
+                }
             }
 
             render() {
@@ -3430,14 +3501,32 @@
 
                 // Barreira Móvel Central
                 if (this.effects.arena.centerWall > 0) {
+                    const cwX = W * 0.5;
+                    const cwY = this.effects.arena.centerWallY;
+                    const cwW = 16;
+                    const cwH = 145;
                     ctx.save();
                     ctx.fillStyle = 'rgba(251, 191, 36, 0.28)';
                     ctx.strokeStyle = '#fbbf24';
                     ctx.shadowColor = '#fbbf24';
-                    ctx.shadowBlur = 16;
+                    ctx.shadowBlur = 18;
                     ctx.lineWidth = 2.5;
-                    ctx.fillRect(W * 0.5 - 7, this.effects.arena.centerWallY - 72.5, 14, 145);
-                    ctx.strokeRect(W * 0.5 - 7, this.effects.arena.centerWallY - 72.5, 14, 145);
+                    ctx.beginPath();
+                    if (typeof ctx.roundRect === 'function') {
+                        ctx.roundRect(cwX - cwW * 0.5, cwY - cwH * 0.5, cwW, cwH, 6);
+                    } else {
+                        ctx.rect(cwX - cwW * 0.5, cwY - cwH * 0.5, cwW, cwH);
+                    }
+                    ctx.fill();
+                    ctx.stroke();
+
+                    // Núcleo luminoso e seta indicando o sentido do movimento vertical
+                    ctx.beginPath();
+                    ctx.moveTo(cwX, cwY - cwH * 0.5 + 12);
+                    ctx.lineTo(cwX, cwY + cwH * 0.5 - 12);
+                    ctx.strokeStyle = '#fef08a';
+                    ctx.lineWidth = 2;
+                    ctx.stroke();
                     ctx.restore();
                 }
 
