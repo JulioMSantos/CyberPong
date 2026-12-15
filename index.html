@@ -2124,20 +2124,34 @@
                     this.keys[e.code] = false;
                 });
 
-                // Mouse no Canvas (mover guia P1, clique esquerdo dispara Push)
-                this.canvas.addEventListener('mousemove', (e) => {
+                // Mouse Global + Pointer Lock (prende o cursor dentro da arena durante a partida)
+                window.addEventListener('mousemove', (e) => {
                     if (this.state.screen !== 'PLAYING' && this.state.screen !== 'SERVE') return;
+
                     const rect = this.canvas.getBoundingClientRect();
-                    if (rect.height <= 0) return;
-                    const normY = (e.clientY - rect.top) / rect.height;
-                    this.mouseControl.active = true;
-                    this.mouseControl.targetY = normY * CONFIG.WORLD_HEIGHT;
+                    if (document.pointerLockElement === this.canvas) {
+                        // Movimento relativo 1:1 proporcional à altura da arena
+                        this.mouseControl.active = true;
+                        const scaleY = rect.height > 0 ? (CONFIG.WORLD_HEIGHT / rect.height) : 1;
+                        const halfH = this.playerPaddle.height * 0.5 + 8;
+                        this.mouseControl.targetY = Math.max(
+                            halfH,
+                            Math.min(CONFIG.WORLD_HEIGHT - halfH, this.mouseControl.targetY + e.movementY * scaleY)
+                        );
+                    } else {
+                        // Fallback caso o Pointer Lock ainda não tenha sido ativado ou esteja em iFrame
+                        if (rect.height <= 0) return;
+                        const normY = Math.max(0, Math.min(1, (e.clientY - rect.top) / rect.height));
+                        this.mouseControl.active = true;
+                        this.mouseControl.targetY = normY * CONFIG.WORLD_HEIGHT;
+                    }
                 });
 
                 this.canvas.addEventListener('mousedown', (e) => {
                     if (e.button !== 0) return;
                     if (this.state.screen === 'PLAYING' || this.state.screen === 'SERVE') {
                         this.audio.init();
+                        this.lockCursor();
                         this.playerPaddle.triggerPush(this.audio, this.effects.player.webbed > 0);
                     }
                 });
@@ -2211,19 +2225,45 @@
                 document.getElementById('gameover-screen').classList.add('hidden');
             }
 
+            lockCursor() {
+                try {
+                    if (this.canvas && this.canvas.requestPointerLock && document.pointerLockElement !== this.canvas) {
+                        const promise = this.canvas.requestPointerLock();
+                        if (promise && typeof promise.catch === 'function') {
+                            promise.catch(() => {});
+                        }
+                    }
+                } catch (e) {
+                    // Ignora caso o ambiente (como iFrame sandbox) bloqueie Pointer Lock
+                }
+            }
+
+            unlockCursor() {
+                try {
+                    if (document.pointerLockElement && document.exitPointerLock) {
+                        document.exitPointerLock();
+                    }
+                } catch (e) {
+                    // Ignora falhas silenciosamente
+                }
+            }
+
             togglePause() {
                 if (this.state.screen === 'PLAYING' || this.state.screen === 'SERVE') {
                     this.state.previousScreen = this.state.screen;
                     this.state.screen = 'PAUSED';
+                    this.unlockCursor();
                     document.getElementById('pause-screen').classList.remove('hidden');
                 } else if (this.state.screen === 'PAUSED') {
                     this.state.screen = this.state.previousScreen || 'PLAYING';
                     document.getElementById('pause-screen').classList.add('hidden');
+                    this.lockCursor();
                 }
             }
 
             returnToMenu() {
                 this.state.screen = 'MENU';
+                this.unlockCursor();
                 this.hideAllOverlays();
                 document.getElementById('menu-screen').classList.remove('hidden');
             }
@@ -2258,6 +2298,7 @@
 
             openPowersGuide() {
                 this.audio.init();
+                this.unlockCursor();
                 if (this.state.screen === 'PLAYING' || this.state.screen === 'SERVE') {
                     this.state.screenBeforeGuide = this.state.screen;
                     this.state.screen = 'PAUSED';
@@ -2272,6 +2313,7 @@
                 if (this.state.screenBeforeGuide) {
                     this.state.screen = this.state.screenBeforeGuide;
                     this.state.screenBeforeGuide = null;
+                    this.lockCursor();
                 }
             }
 
@@ -2281,10 +2323,12 @@
                 this.state.currentStage = stageNum || 1;
                 this.state.scores = { player: 0, ai: 0 };
                 this.state.combo = 0;
+                this.mouseControl.targetY = CONFIG.WORLD_HEIGHT / 2;
                 this.hideAllOverlays();
                 this.updateHudHeader();
                 this.resetEntities();
                 this.prepareServe(1);
+                this.lockCursor();
             }
 
             resetEntities() {
@@ -2551,10 +2595,21 @@
                     this.playerPaddle.vy = Math.max(-pSpeed, Math.min(pSpeed, diff * 16));
                     this.playerPaddle.y += this.playerPaddle.vy * dt;
                 } else if (this.mouseControl.active) {
-                    const target = pEff.inverted > 0 ? (CONFIG.WORLD_HEIGHT - this.mouseControl.targetY) : this.mouseControl.targetY;
-                    const diff = target - this.playerPaddle.y;
-                    this.playerPaddle.vy = Math.max(-pSpeed * 1.35, Math.min(pSpeed * 1.35, diff * 18));
-                    this.playerPaddle.y += this.playerPaddle.vy * dt;
+                    const halfH = this.playerPaddle.height * 0.5 + 8;
+                    const rawTarget = pEff.inverted > 0 ? (CONFIG.WORLD_HEIGHT - this.mouseControl.targetY) : this.mouseControl.targetY;
+                    const target = Math.max(halfH, Math.min(CONFIG.WORLD_HEIGHT - halfH, rawTarget));
+                    const prevY = this.playerPaddle.y;
+
+                    if (pEff.heavy > 0) {
+                        // Mantém a lentidão apenas quando o debuff Sobrecarga Pesada estiver ativo
+                        const diff = target - prevY;
+                        this.playerPaddle.vy = Math.max(-pSpeed, Math.min(pSpeed, diff * 16));
+                        this.playerPaddle.y += this.playerPaddle.vy * dt;
+                    } else {
+                        // Acompanha o cursor 1:1 instantaneamente
+                        this.playerPaddle.y = target;
+                        this.playerPaddle.vy = Math.max(-1400, Math.min(1400, (this.playerPaddle.y - prevY) / Math.max(0.004, dt)));
+                    }
                 } else {
                     this.playerPaddle.vy = 0;
                 }
@@ -2988,6 +3043,7 @@
 
             finishMatch(playerWon) {
                 this.state.screen = 'GAMEOVER';
+                this.unlockCursor();
                 const goTitle = document.getElementById('go-title');
                 const goScore = document.getElementById('go-score');
                 const goDesc = document.getElementById('go-desc');
