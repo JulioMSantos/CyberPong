@@ -1508,7 +1508,7 @@
                 this.orbs.push({
                     x,
                     y,
-                    radius: 22,
+                    radius: 24,
                     category,
                     type,
                     life: 10.0,
@@ -1539,170 +1539,265 @@
                 ctx.save();
                 ctx.strokeStyle = color;
                 ctx.fillStyle = color;
-                ctx.lineWidth = 2;
+                ctx.lineWidth = 1.9;
                 ctx.lineCap = 'round';
                 ctx.lineJoin = 'round';
 
                 switch (type) {
-                    case 'freeze': // Floco de Neve
-                        for (let a = 0; a < 3; a++) {
+                    case 'freeze': // Floco de Neve Cristalino Detalhado
+                        for (let a = 0; a < 6; a++) {
                             ctx.save();
                             ctx.rotate((a * Math.PI) / 3);
                             ctx.beginPath();
-                            ctx.moveTo(0, -10);
-                            ctx.lineTo(0, 10);
+                            ctx.moveTo(0, 0);
+                            ctx.lineTo(0, -11);
+                            ctx.moveTo(-3, -6.5);
+                            ctx.lineTo(0, -4.5);
+                            ctx.lineTo(3, -6.5);
+                            ctx.moveTo(-2.2, -9.2);
+                            ctx.lineTo(0, -7.8);
+                            ctx.lineTo(2.2, -9.2);
                             ctx.stroke();
                             ctx.restore();
                         }
-                        break;
-
-                    case 'clone': // Barra sólida + Contorno
-                        ctx.fillRect(-7, -9, 4, 18);
-                        ctx.strokeRect(3, -9, 4, 18);
-                        break;
-
-                    case 'expand': // Régua +
-                        ctx.strokeRect(-8, -9, 5, 18);
                         ctx.beginPath();
-                        ctx.moveTo(2, 0); ctx.lineTo(9, 0);
-                        ctx.moveTo(5.5, -3.5); ctx.lineTo(5.5, 3.5);
-                        ctx.stroke();
-                        break;
-
-                    case 'superPush': // Halter minimalista em contorno
-                        ctx.strokeRect(-10, -6, 3.5, 12);
-                        ctx.strokeRect(-6.5, -4, 2.5, 8);
-                        ctx.beginPath();
-                        ctx.moveTo(-4, 0);
-                        ctx.lineTo(4, 0);
-                        ctx.stroke();
-                        ctx.strokeRect(4, -4, 2.5, 8);
-                        ctx.strokeRect(6.5, -6, 3.5, 12);
-                        break;
-
-                    case 'laserShield': // Escudo / Barreira Vertical
-                        ctx.beginPath();
-                        ctx.moveTo(-4, -10);
-                        ctx.lineTo(4, -6);
-                        ctx.lineTo(4, 6);
-                        ctx.lineTo(-4, 10);
-                        ctx.closePath();
-                        ctx.stroke();
-                        break;
-
-                    case 'magnet': // Ímã em U
-                        ctx.beginPath();
-                        ctx.arc(0, -1, 6, Math.PI, 0, false);
-                        ctx.lineTo(6, 8);
-                        ctx.moveTo(-6, -1);
-                        ctx.lineTo(-6, 8);
-                        ctx.stroke();
-                        break;
-
-                    case 'web': // Teia
-                        ctx.beginPath();
-                        ctx.moveTo(-9, -9); ctx.lineTo(9, 9);
-                        ctx.moveTo(9, -9); ctx.lineTo(-9, 9);
-                        ctx.moveTo(0, -10); ctx.lineTo(0, 10);
-                        ctx.moveTo(-10, 0); ctx.lineTo(10, 0);
-                        ctx.stroke();
-                        break;
-
-                    case 'shrink': // Régua -
-                        ctx.strokeRect(-8, -9, 5, 18);
-                        ctx.beginPath();
-                        ctx.moveTo(2, 0); ctx.lineTo(9, 0);
-                        ctx.stroke();
-                        break;
-
-                    case 'invert': // Setas opostas ⇅
-                        ctx.beginPath();
-                        ctx.moveTo(-4, 8); ctx.lineTo(-4, -8);
-                        ctx.lineTo(-8, -4);
-                        ctx.moveTo(4, -8); ctx.lineTo(4, 8);
-                        ctx.lineTo(8, 4);
-                        ctx.stroke();
-                        break;
-
-                    case 'heavy': // Âncora / Peso
-                        ctx.beginPath();
-                        ctx.moveTo(-8, 6);
-                        ctx.lineTo(8, 6);
-                        ctx.lineTo(5, -4);
-                        ctx.lineTo(-5, -4);
-                        ctx.closePath();
-                        ctx.stroke();
-                        break;
-
-                    case 'flicker': // Olho / Interferência
-                        ctx.beginPath();
-                        ctx.moveTo(-9, 0);
-                        ctx.quadraticCurveTo(0, -8, 9, 0);
-                        ctx.quadraticCurveTo(0, 8, -9, 0);
-                        ctx.stroke();
-                        break;
-
-                    case 'centerWall': // Barreira Central
-                        ctx.strokeRect(-3, -10, 6, 20);
-                        break;
-
-                    case 'bigBall': // Círculo Grande
-                        ctx.beginPath();
-                        ctx.arc(0, 0, 9, 0, Math.PI * 2);
-                        ctx.stroke();
-                        break;
-
-                    case 'microBall': // Ponto pequeno com mira
-                        ctx.beginPath();
-                        ctx.arc(0, 0, 3.5, 0, Math.PI * 2);
+                        ctx.arc(0, 0, 2.2, 0, Math.PI * 2);
                         ctx.fill();
                         break;
 
-                    case 'vortex': // Espiral / Vórtice
-                        ctx.beginPath();
-                        ctx.arc(0, 0, 8, 0, Math.PI * 1.5);
-                        ctx.stroke();
-                        ctx.beginPath();
-                        ctx.arc(0, 0, 4, Math.PI * 0.5, Math.PI * 2);
-                        ctx.stroke();
-                        break;
-
-                    case 'multiball': // Duas bolas
-                        ctx.beginPath();
-                        ctx.arc(-4.5, -3, 4, 0, Math.PI * 2);
-                        ctx.arc(4.5, 3, 4, 0, Math.PI * 2);
-                        ctx.stroke();
-                        break;
-
-                    case 'bossPortals': // Portais do Boss
-                        ctx.beginPath();
-                        ctx.arc(-4, -3, 5, 0, Math.PI * 1.5);
-                        ctx.stroke();
-                        ctx.beginPath();
-                        ctx.arc(4, 3, 5, Math.PI * 0.5, Math.PI * 2);
-                        ctx.stroke();
-                        break;
-
-                    case 'bossAstral': // Projeção Astral
-                        ctx.setLineDash([3, 2]);
-                        ctx.strokeRect(-4, -9, 5, 18);
+                    case 'clone': // Barra Principal + Clone Espelho com Elo Energético
+                        ctx.fillRect(-8.5, -10, 4.5, 20);
+                        ctx.setLineDash([2.5, 2]);
+                        ctx.strokeRect(4, -10, 4.5, 20);
                         ctx.setLineDash([]);
                         ctx.beginPath();
-                        ctx.moveTo(4, 0); ctx.lineTo(9, 0);
+                        ctx.moveTo(-2, -3);
+                        ctx.lineTo(2, -3);
+                        ctx.moveTo(-2, 3);
+                        ctx.lineTo(2, 3);
                         ctx.stroke();
                         break;
 
-                    case 'bossFirewall': // Blocos de Firewall
-                        ctx.strokeRect(-7, -8, 5, 6);
-                        ctx.strokeRect(2, -3, 5, 6);
-                        ctx.strokeRect(-7, 2, 5, 6);
+                    case 'expand': // Barra Expandida com Setas Duplas para Fora
+                        ctx.fillRect(-3, -6, 6, 12);
+                        ctx.beginPath();
+                        ctx.moveTo(-5, -8.5); ctx.lineTo(0, -12.5); ctx.lineTo(5, -8.5);
+                        ctx.moveTo(-5, 8.5); ctx.lineTo(0, 12.5); ctx.lineTo(5, 8.5);
+                        ctx.stroke();
                         break;
 
-                    case 'bossEmp': // Feixe EMP
+                    case 'superPush': // Núcleo de Impacto com Ondas de Choque
+                        ctx.fillRect(-9, -8, 4.5, 16);
                         ctx.beginPath();
-                        ctx.moveTo(-9, -4); ctx.lineTo(9, -4);
-                        ctx.moveTo(-9, 4); ctx.lineTo(9, 4);
-                        ctx.moveTo(-2, -8); ctx.lineTo(2, 8);
+                        ctx.arc(-3, 0, 6.5, -Math.PI * 0.38, Math.PI * 0.38);
+                        ctx.stroke();
+                        ctx.beginPath();
+                        ctx.arc(-2, 0, 10.5, -Math.PI * 0.34, Math.PI * 0.34);
+                        ctx.stroke();
+                        break;
+
+                    case 'laserShield': // Escudo Hexagonal de Barreira Laser
+                        ctx.beginPath();
+                        ctx.moveTo(0, -11.5);
+                        ctx.lineTo(8, -7);
+                        ctx.lineTo(8, 3);
+                        ctx.quadraticCurveTo(8, 9.5, 0, 12);
+                        ctx.quadraticCurveTo(-8, 9.5, -8, 3);
+                        ctx.lineTo(-8, -7);
+                        ctx.closePath();
+                        ctx.stroke();
+                        ctx.beginPath();
+                        ctx.moveTo(0, -8); ctx.lineTo(0, 8.5);
+                        ctx.moveTo(-5, -2); ctx.lineTo(5, -2);
+                        ctx.stroke();
+                        break;
+
+                    case 'magnet': // Ímã em U com Polos e Ondas Magnéticas
+                        ctx.lineWidth = 2.4;
+                        ctx.beginPath();
+                        ctx.arc(0, -1, 6.5, Math.PI, 0, false);
+                        ctx.lineTo(6.5, 8);
+                        ctx.moveTo(-6.5, -1);
+                        ctx.lineTo(-6.5, 8);
+                        ctx.stroke();
+                        ctx.lineWidth = 1.6;
+                        ctx.fillRect(-8.2, 5.5, 3.4, 3.5);
+                        ctx.fillRect(4.8, 5.5, 3.4, 3.5);
+                        ctx.beginPath();
+                        ctx.arc(0, 10, 3.5, Math.PI * 1.15, Math.PI * 1.85);
+                        ctx.stroke();
+                        break;
+
+                    case 'web': // Teia Cibernética Octogonal com Anéis Concêntricos
+                        for (let a = 0; a < 4; a++) {
+                            ctx.save();
+                            ctx.rotate((a * Math.PI) / 4);
+                            ctx.beginPath();
+                            ctx.moveTo(0, -11);
+                            ctx.lineTo(0, 11);
+                            ctx.stroke();
+                            ctx.restore();
+                        }
+                        ctx.beginPath();
+                        ctx.arc(0, 0, 4.5, 0, Math.PI * 2);
+                        ctx.stroke();
+                        ctx.beginPath();
+                        ctx.arc(0, 0, 8.5, 0, Math.PI * 2);
+                        ctx.stroke();
+                        break;
+
+                    case 'shrink': // Barra Comprimida com Setas Convergentes
+                        ctx.fillRect(-3, -4.5, 6, 9);
+                        ctx.beginPath();
+                        ctx.moveTo(-5, -11.5); ctx.lineTo(0, -7.5); ctx.lineTo(5, -11.5);
+                        ctx.moveTo(-5, 11.5); ctx.lineTo(0, 7.5); ctx.lineTo(5, 11.5);
+                        ctx.stroke();
+                        break;
+
+                    case 'invert': // Setas Opostas de Inversão com Arco de Glitch
+                        ctx.beginPath();
+                        ctx.moveTo(-4.5, 9); ctx.lineTo(-4.5, -8.5);
+                        ctx.moveTo(-8, -5); ctx.lineTo(-4.5, -9); ctx.lineTo(-1, -5);
+                        ctx.moveTo(4.5, -9); ctx.lineTo(4.5, 8.5);
+                        ctx.moveTo(1, 5); ctx.lineTo(4.5, 9); ctx.lineTo(8, 5);
+                        ctx.stroke();
+                        break;
+
+                    case 'heavy': // Peso / Âncora Gravitacional com Argola
+                        ctx.beginPath();
+                        ctx.arc(0, -7.5, 2.5, 0, Math.PI * 2);
+                        ctx.stroke();
+                        ctx.beginPath();
+                        ctx.moveTo(-5.5, -4.5);
+                        ctx.lineTo(5.5, -4.5);
+                        ctx.lineTo(8.5, 7.5);
+                        ctx.lineTo(-8.5, 7.5);
+                        ctx.closePath();
+                        ctx.stroke();
+                        ctx.beginPath();
+                        ctx.moveTo(-2.5, 1.5); ctx.lineTo(0, 4.2); ctx.lineTo(2.5, 1.5);
+                        ctx.stroke();
+                        break;
+
+                    case 'flicker': // Olho Cibernético com Corte de Interferência
+                        ctx.beginPath();
+                        ctx.moveTo(-10.5, 0);
+                        ctx.quadraticCurveTo(0, -8.5, 10.5, 0);
+                        ctx.quadraticCurveTo(0, 8.5, -10.5, 0);
+                        ctx.stroke();
+                        ctx.beginPath();
+                        ctx.arc(0, 0, 3.2, 0, Math.PI * 2);
+                        ctx.fill();
+                        ctx.beginPath();
+                        ctx.moveTo(-8, 7.5);
+                        ctx.lineTo(8, -7.5);
+                        ctx.stroke();
+                        break;
+
+                    case 'centerWall': // Pilar Central Blindado com Setas de Movimento
+                        ctx.fillRect(-3.5, -7, 7, 14);
+                        ctx.strokeRect(-5.5, -7, 11, 14);
+                        ctx.beginPath();
+                        ctx.moveTo(-3.5, -9.5); ctx.lineTo(0, -12.5); ctx.lineTo(3.5, -9.5);
+                        ctx.moveTo(-3.5, 9.5); ctx.lineTo(0, 12.5); ctx.lineTo(3.5, 9.5);
+                        ctx.stroke();
+                        break;
+
+                    case 'bigBall': // Esfera Gigante com Anel de Expansão
+                        ctx.beginPath();
+                        ctx.arc(0, 0, 6.2, 0, Math.PI * 2);
+                        ctx.fill();
+                        ctx.setLineDash([3, 2.5]);
+                        ctx.beginPath();
+                        ctx.arc(0, 0, 10.5, 0, Math.PI * 2);
+                        ctx.stroke();
+                        ctx.setLineDash([]);
+                        break;
+
+                    case 'microBall': // Núcleo Denso com 4 Cantoneiras de Mira
+                        ctx.beginPath();
+                        ctx.arc(0, 0, 3.2, 0, Math.PI * 2);
+                        ctx.fill();
+                        ctx.beginPath();
+                        ctx.moveTo(-9, -4); ctx.lineTo(-5.5, -4); ctx.lineTo(-5.5, -8.5);
+                        ctx.moveTo(9, -4); ctx.lineTo(5.5, -4); ctx.lineTo(5.5, -8.5);
+                        ctx.moveTo(-9, 4); ctx.lineTo(-5.5, 4); ctx.lineTo(-5.5, 8.5);
+                        ctx.moveTo(9, 4); ctx.lineTo(5.5, 4); ctx.lineTo(5.5, 8.5);
+                        ctx.stroke();
+                        break;
+
+                    case 'vortex': // Espiral Gravitacional Multi-Braço
+                        for (let arm = 0; arm < 2; arm++) {
+                            ctx.save();
+                            ctx.rotate(arm * Math.PI);
+                            ctx.beginPath();
+                            ctx.arc(0, 0, 9.5, 0, Math.PI * 1.15);
+                            ctx.stroke();
+                            ctx.beginPath();
+                            ctx.arc(0, 0, 5.2, Math.PI * 0.25, Math.PI * 1.35);
+                            ctx.stroke();
+                            ctx.restore();
+                        }
+                        ctx.beginPath();
+                        ctx.arc(0, 0, 2, 0, Math.PI * 2);
+                        ctx.fill();
+                        break;
+
+                    case 'multiball': // Duas Esferas de Energia em Trajetória Dividida
+                        ctx.beginPath();
+                        ctx.arc(-5, -4.5, 4.2, 0, Math.PI * 2);
+                        ctx.fill();
+                        ctx.beginPath();
+                        ctx.arc(5, 4.5, 4.2, 0, Math.PI * 2);
+                        ctx.stroke();
+                        ctx.beginPath();
+                        ctx.moveTo(-9.5, 2); ctx.lineTo(-5, -4.5);
+                        ctx.moveTo(-2, 8.5); ctx.lineTo(5, 4.5);
+                        ctx.stroke();
+                        break;
+
+                    case 'bossPortals': // Portais Gêmeos com Trajetória de Teleporte
+                        ctx.beginPath();
+                        ctx.ellipse(-5.5, -4.5, 3.6, 6, -0.35, 0, Math.PI * 2);
+                        ctx.stroke();
+                        ctx.beginPath();
+                        ctx.ellipse(5.5, 4.5, 3.6, 6, -0.35, 0, Math.PI * 2);
+                        ctx.stroke();
+                        ctx.setLineDash([2, 2]);
+                        ctx.beginPath();
+                        ctx.moveTo(-2.5, -2.5);
+                        ctx.lineTo(2.5, 2.5);
+                        ctx.stroke();
+                        ctx.setLineDash([]);
+                        break;
+
+                    case 'bossAstral': // Projeção Espectral com Linhas de Avanço
+                        ctx.setLineDash([2.5, 2]);
+                        ctx.strokeRect(-2, -9.5, 5.5, 19);
+                        ctx.setLineDash([]);
+                        ctx.beginPath();
+                        ctx.moveTo(-9.5, -5); ctx.lineTo(-4.5, -5);
+                        ctx.moveTo(-11, 0); ctx.lineTo(-4.5, 0);
+                        ctx.moveTo(-9.5, 5); ctx.lineTo(-4.5, 5);
+                        ctx.stroke();
+                        break;
+
+                    case 'bossFirewall': // Escudo de 3 Blocos Escalonados de Firewall
+                        ctx.fillRect(-8, -9.5, 5, 7);
+                        ctx.strokeRect(2.5, -4.5, 5.5, 9);
+                        ctx.fillRect(-8, 2.5, 5, 7);
+                        ctx.beginPath();
+                        ctx.moveTo(-2.5, -6); ctx.lineTo(2, -2.5);
+                        ctx.moveTo(-2.5, 6); ctx.lineTo(2, 2.5);
+                        ctx.stroke();
+                        break;
+
+                    case 'bossEmp': // Trilhos de Feixe EMP com Raio de Alta Tensão
+                        ctx.beginPath();
+                        ctx.moveTo(-10, -6.5); ctx.lineTo(10, -6.5);
+                        ctx.moveTo(-10, 6.5); ctx.lineTo(10, 6.5);
+                        ctx.moveTo(2, -6); ctx.lineTo(-2.5, 0);
+                        ctx.lineTo(2.5, 0); ctx.lineTo(-2, 6);
                         ctx.stroke();
                         break;
                 }
@@ -1888,8 +1983,8 @@
 
                 // Controles (Teclado, Mouse e Touch)
                 this.keys = {};
-                this.mouseControl = { active: false, targetY: CONFIG.WORLD_HEIGHT / 2 };
-                this.touchControl = { leftY: null, rightY: null };
+                this.mouseControl = { active: false, targetY: CONFIG.WORLD_HEIGHT / 2, lastClientY: null };
+                this.touchControl = { leftActive: false, leftLastY: null, rightActive: false, rightLastY: null };
                 this.toastTimeout = null;
 
                 this.bindEvents();
@@ -2129,21 +2224,38 @@
                     if (this.state.screen !== 'PLAYING' && this.state.screen !== 'SERVE') return;
 
                     const rect = this.canvas.getBoundingClientRect();
+                    const scaleY = rect.height > 0 ? (CONFIG.WORLD_HEIGHT / rect.height) : 1;
+                    const halfH = this.playerPaddle.height * 0.5 + 8;
+                    const invP1 = this.effects.player.inverted > 0 ? -1 : 1;
+
                     if (document.pointerLockElement === this.canvas) {
-                        // Movimento relativo 1:1 proporcional à altura da arena
+                        // Movimento relativo 1:1 com inversão apenas na direção (sem teleporte)
                         this.mouseControl.active = true;
-                        const scaleY = rect.height > 0 ? (CONFIG.WORLD_HEIGHT / rect.height) : 1;
-                        const halfH = this.playerPaddle.height * 0.5 + 8;
+                        this.mouseControl.lastClientY = null;
                         this.mouseControl.targetY = Math.max(
                             halfH,
-                            Math.min(CONFIG.WORLD_HEIGHT - halfH, this.mouseControl.targetY + e.movementY * scaleY)
+                            Math.min(CONFIG.WORLD_HEIGHT - halfH, this.mouseControl.targetY + e.movementY * scaleY * invP1)
                         );
                     } else {
-                        // Fallback caso o Pointer Lock ainda não tenha sido ativado ou esteja em iFrame
                         if (rect.height <= 0) return;
-                        const normY = Math.max(0, Math.min(1, (e.clientY - rect.top) / rect.height));
-                        this.mouseControl.active = true;
-                        this.mouseControl.targetY = normY * CONFIG.WORLD_HEIGHT;
+                        if (!this.mouseControl.active || this.mouseControl.lastClientY === null) {
+                            this.mouseControl.active = true;
+                            this.mouseControl.lastClientY = e.clientY;
+                            if (this.effects.player.inverted <= 0) {
+                                const normY = Math.max(0, Math.min(1, (e.clientY - rect.top) / rect.height));
+                                this.mouseControl.targetY = Math.max(halfH, Math.min(CONFIG.WORLD_HEIGHT - halfH, normY * CONFIG.WORLD_HEIGHT));
+                            } else {
+                                this.mouseControl.targetY = this.playerPaddle.y;
+                            }
+                            return;
+                        }
+
+                        const deltaY = (e.clientY - this.mouseControl.lastClientY) * scaleY;
+                        this.mouseControl.lastClientY = e.clientY;
+                        this.mouseControl.targetY = Math.max(
+                            halfH,
+                            Math.min(CONFIG.WORLD_HEIGHT - halfH, this.mouseControl.targetY + deltaY * invP1)
+                        );
                     }
                 });
 
@@ -2156,7 +2268,7 @@
                     }
                 });
 
-                // Touch (Celular / Tablet)
+                // Touch (Celular / Tablet) com deslocamento relativo (sem teleporte no Glitch)
                 this.canvas.addEventListener('touchstart', (e) => {
                     e.preventDefault();
                     this.audio.init();
@@ -2166,10 +2278,12 @@
                         const normX = (t.clientX - rect.left) / rect.width;
                         const worldY = ((t.clientY - rect.top) / rect.height) * CONFIG.WORLD_HEIGHT;
                         if (normX < 0.5) {
-                            this.touchControl.leftY = worldY;
+                            this.touchControl.leftActive = true;
+                            this.touchControl.leftLastY = worldY;
                             this.playerPaddle.triggerPush(this.audio, this.effects.player.webbed > 0);
                         } else if (this.state.mode === '2P') {
-                            this.touchControl.rightY = worldY;
+                            this.touchControl.rightActive = true;
+                            this.touchControl.rightLastY = worldY;
                             this.aiPaddle.triggerPush(this.audio, this.effects.ai.webbed > 0);
                         } else {
                             this.playerPaddle.triggerPush(this.audio, this.effects.player.webbed > 0);
@@ -2183,17 +2297,29 @@
                     for (const t of e.changedTouches) {
                         const normX = (t.clientX - rect.left) / rect.width;
                         const worldY = ((t.clientY - rect.top) / rect.height) * CONFIG.WORLD_HEIGHT;
-                        if (normX < 0.5) {
-                            this.touchControl.leftY = worldY;
-                        } else if (this.state.mode === '2P') {
-                            this.touchControl.rightY = worldY;
+                        if (normX < 0.5 && this.touchControl.leftActive) {
+                            if (this.touchControl.leftLastY !== null) {
+                                const invP1 = this.effects.player.inverted > 0 ? -1 : 1;
+                                const dy = (worldY - this.touchControl.leftLastY) * invP1;
+                                this.playerPaddle.y += dy;
+                            }
+                            this.touchControl.leftLastY = worldY;
+                        } else if (this.state.mode === '2P' && this.touchControl.rightActive) {
+                            if (this.touchControl.rightLastY !== null) {
+                                const invP2 = this.effects.ai.inverted > 0 ? -1 : 1;
+                                const dy = (worldY - this.touchControl.rightLastY) * invP2;
+                                this.aiPaddle.y += dy;
+                            }
+                            this.touchControl.rightLastY = worldY;
                         }
                     }
                 }, { passive: false });
 
                 this.canvas.addEventListener('touchend', () => {
-                    this.touchControl.leftY = null;
-                    this.touchControl.rightY = null;
+                    this.touchControl.leftActive = false;
+                    this.touchControl.leftLastY = null;
+                    this.touchControl.rightActive = false;
+                    this.touchControl.rightLastY = null;
                 });
             }
 
@@ -2441,6 +2567,10 @@
                         break;
                     case 'invert':
                         targetSelf.inverted = 5.0;
+                        if (collector === 'player') {
+                            this.mouseControl.targetY = this.playerPaddle.y;
+                            this.mouseControl.lastClientY = null;
+                        }
                         this.showToast(`${whoLabel}: GLITCH DE CONTROLES (5s)`);
                         break;
                     case 'heavy':
@@ -2589,15 +2719,12 @@
                 if (pDir !== 0) {
                     this.playerPaddle.vy = pDir * invP1 * pSpeed;
                     this.playerPaddle.y += this.playerPaddle.vy * dt;
-                } else if (this.touchControl.leftY !== null) {
-                    const target = pEff.inverted > 0 ? (CONFIG.WORLD_HEIGHT - this.touchControl.leftY) : this.touchControl.leftY;
-                    const diff = target - this.playerPaddle.y;
-                    this.playerPaddle.vy = Math.max(-pSpeed, Math.min(pSpeed, diff * 16));
-                    this.playerPaddle.y += this.playerPaddle.vy * dt;
+                    this.mouseControl.targetY = this.playerPaddle.y;
+                } else if (this.touchControl.leftActive) {
+                    this.playerPaddle.vy = 0;
                 } else if (this.mouseControl.active) {
                     const halfH = this.playerPaddle.height * 0.5 + 8;
-                    const rawTarget = pEff.inverted > 0 ? (CONFIG.WORLD_HEIGHT - this.mouseControl.targetY) : this.mouseControl.targetY;
-                    const target = Math.max(halfH, Math.min(CONFIG.WORLD_HEIGHT - halfH, rawTarget));
+                    const target = Math.max(halfH, Math.min(CONFIG.WORLD_HEIGHT - halfH, this.mouseControl.targetY));
                     const prevY = this.playerPaddle.y;
 
                     if (pEff.heavy > 0) {
@@ -2606,7 +2733,7 @@
                         this.playerPaddle.vy = Math.max(-pSpeed, Math.min(pSpeed, diff * 16));
                         this.playerPaddle.y += this.playerPaddle.vy * dt;
                     } else {
-                        // Acompanha o cursor 1:1 instantaneamente
+                        // Acompanha o cursor 1:1 instantaneamente (sem teleporte ao iniciar/encerrar Glitch)
                         this.playerPaddle.y = target;
                         this.playerPaddle.vy = Math.max(-1400, Math.min(1400, (this.playerPaddle.y - prevY) / Math.max(0.004, dt)));
                     }
@@ -2626,11 +2753,6 @@
 
                     if (p2Dir !== 0) {
                         this.aiPaddle.vy = p2Dir * invAi * p2Speed;
-                        this.aiPaddle.y += this.aiPaddle.vy * dt;
-                    } else if (this.touchControl.rightY !== null) {
-                        const target = aEff.inverted > 0 ? (CONFIG.WORLD_HEIGHT - this.touchControl.rightY) : this.touchControl.rightY;
-                        const diff = target - this.aiPaddle.y;
-                        this.aiPaddle.vy = Math.max(-p2Speed, Math.min(p2Speed, diff * 16));
                         this.aiPaddle.y += this.aiPaddle.vy * dt;
                     } else {
                         this.aiPaddle.vy = 0;
@@ -2763,6 +2885,8 @@
                         if (Math.abs(this.playerPaddle.y - emp.y) < (emp.h + this.playerPaddle.height) * 0.45) {
                             if (this.effects.player.inverted <= 0) {
                                 this.effects.player.inverted = 5.0;
+                                this.mouseControl.targetY = this.playerPaddle.y;
+                                this.mouseControl.lastClientY = null;
                                 this.particles.burst(this.playerPaddle.x, this.playerPaddle.y, '#e60026', 18, 300);
                                 this.showToast('FEIXE EMP: CONTROLES INVERTIDOS (5s)!');
                             }
@@ -2832,6 +2956,44 @@
                 return false;
             }
 
+            resolveBoxBounce(ball, boxX, boxY, boxW, boxH) {
+                const halfW = boxW * 0.5;
+                const halfH = boxH * 0.5;
+                const closestX = Math.max(boxX - halfW, Math.min(boxX + halfW, ball.x));
+                const closestY = Math.max(boxY - halfH, Math.min(boxY + halfH, ball.y));
+                const dx = ball.x - closestX;
+                const dy = ball.y - closestY;
+                const distSq = dx * dx + dy * dy;
+
+                if (distSq > ball.radius * ball.radius) return false;
+
+                if (distSq > 0.0001) {
+                    const dist = Math.sqrt(distSq);
+                    const nx = dx / dist;
+                    const ny = dy / dist;
+                    ball.x = closestX + nx * (ball.radius + 1.5);
+                    ball.y = closestY + ny * (ball.radius + 1.5);
+                    const dot = ball.vx * nx + ball.vy * ny;
+                    if (dot < 0) {
+                        ball.vx -= 2 * dot * nx;
+                        ball.vy -= 2 * dot * ny;
+                    }
+                } else {
+                    const penX = (halfW + ball.radius) - Math.abs(ball.x - boxX);
+                    const penY = (halfH + ball.radius) - Math.abs(ball.y - boxY);
+                    if (penX < penY) {
+                        const sx = ball.x >= boxX ? 1 : -1;
+                        ball.x = boxX + sx * (halfW + ball.radius + 1.5);
+                        ball.vx = sx * Math.abs(ball.vx);
+                    } else {
+                        const sy = ball.y >= boxY ? 1 : -1;
+                        ball.y = boxY + sy * (halfH + ball.radius + 1.5);
+                        ball.vy = sy * Math.abs(ball.vy);
+                    }
+                }
+                return true;
+            }
+
             updatePhysics(dt, stageCfg) {
                 const subSteps = 4;
                 const subDt = dt / subSteps;
@@ -2897,14 +3059,7 @@
                         if (this.effects.arena.centerWall > 0) {
                             const cwX = CONFIG.WORLD_WIDTH * 0.5;
                             const cwY = this.effects.arena.centerWallY;
-                            const cwW = 14;
-                            const cwH = 145;
-                            if (
-                                Math.abs(b.x - cwX) <= cwW * 0.5 + b.radius &&
-                                Math.abs(b.y - cwY) <= cwH * 0.5 + b.radius
-                            ) {
-                                b.vx = -b.vx;
-                                b.x += Math.sign(b.vx) * 8;
+                            if (this.resolveBoxBounce(b, cwX, cwY, 14, 145)) {
                                 this.audio.hitWall();
                                 this.particles.burst(b.x, b.y, '#fbbf24', 10, 220);
                             }
@@ -2943,21 +3098,19 @@
                                 }
                             }
 
-                            // Muralha de Firewall (Push estilhaça; tiro normal ricocheteia)
+                            // Muralha de Firewall (Push estilhaça; tiro normal ricocheteia em todos os lados)
                             for (let f = this.bossObjects.firewalls.length - 1; f >= 0; f--) {
                                 const fw = this.bossObjects.firewalls[f];
-                                if (
-                                    Math.abs(b.x - fw.x) <= fw.w * 0.5 + b.radius &&
-                                    Math.abs(b.y - fw.y) <= fw.h * 0.5 + b.radius
-                                ) {
+                                const hitWall = Math.abs(b.x - fw.x) <= fw.w * 0.5 + b.radius &&
+                                    Math.abs(b.y - fw.y) <= fw.h * 0.5 + b.radius;
+
+                                if (hitWall) {
                                     if (b.supercharged && b.owner === 'player') {
                                         this.particles.burst(fw.x, fw.y, '#e60026', 24, 380);
                                         this.triggerShake(7, 0.14);
                                         this.audio.powerPush(false);
                                         this.bossObjects.firewalls.splice(f, 1);
-                                    } else {
-                                        b.vx = -b.vx;
-                                        b.x += Math.sign(b.vx) * 8;
+                                    } else if (this.resolveBoxBounce(b, fw.x, fw.y, fw.w, fw.h)) {
                                         this.audio.hitWall();
                                         this.particles.burst(b.x, b.y, '#e60026', 10, 220);
                                     }
